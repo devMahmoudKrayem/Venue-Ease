@@ -8,7 +8,7 @@
 **Sprint Number:** 1  
 **Duration:** 4 calendar days (07–10 December 2026)  
 **Start Date:** 07/12/2026  
-**End Date / Internal Deadline:** 10/12/2026  
+**End Date / Internal Deadline:** 12/12/2026  
 **Sprint 1 Owner:** Mahmoud Nasser Abu Kraiem (sole implementation owner)  
 **Estimated Sprint Effort:** 24 hours (previous task estimates; subject to owner availability)  
 **Planned Story Points:** 8  
@@ -155,7 +155,7 @@ A story is considered done when:
 - Daily standup (15 minutes).
 - Complete US-01 and implement US-02 sign-in, role-based navigation and sign-out.
 
-### Thursday, 10 December 2026 — Internal Deadline
+### Thursday, 12 December 2026 — Internal Deadline
 - Daily standup (15 minutes).
 - Complete integration testing, bug fixing, code review and pull request.
 - Hold sprint review and retrospective.
