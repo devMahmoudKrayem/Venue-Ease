@@ -6,7 +6,7 @@
 ## Sprint Information
 
 **Sprint Number:** 1  
-**Duration:** 4 calendar days (07–10 December 2026)  
+**Duration:** 6 calendar days (07–12 December 2026)  
 **Start Date:** 07/12/2026  
 **End Date / Internal Deadline:** 12/12/2026  
 **Sprint 1 Owner:** Mahmoud Nasser Abu Kraiem (sole implementation owner)  
@@ -155,7 +155,7 @@ A story is considered done when:
 - Daily standup (15 minutes).
 - Complete US-01 and implement US-02 sign-in, role-based navigation and sign-out.
 
-### Thursday, 12 December 2026 — Internal Deadline
+### Saturday, 12 December 2026 — Internal Deadline
 - Daily standup (15 minutes).
 - Complete integration testing, bug fixing, code review and pull request.
 - Hold sprint review and retrospective.
@@ -167,8 +167,8 @@ This is a planned schedule; the execution report will record actual work and dat
 
 ## Daily Standup Schedule
 
-**Time:** 6:00 PM (Gaza local time); on 10 December, 5:45 PM before the sprint review.  
-**Days:** 07–10 December 2026 (daily during Sprint 1)  
+**Time:** 6:00 PM (Gaza local time); on 12 December, 5:45 PM before the sprint review.  
+**Days:** 07–12 December 2026 (daily during Sprint 1)  
 **Duration:** 15 minutes maximum  
 **Location:** VenueEase Team WhatsApp group (group call or chat if connection is weak)
 
@@ -182,7 +182,7 @@ This is a planned schedule; the execution report will record actual work and dat
 
 ## Sprint Review Plan
 
-**Date/Time:** 10/12/2026, 6:00 PM  
+**Date/Time:** 12/12/2026, 6:00 PM  
 **Attendees:** Mahmoud, Hamza, Ahmed, Anas, and Instructor (subject to instructor availability)
 
 **Agenda:**
@@ -200,7 +200,7 @@ This is a planned schedule; the execution report will record actual work and dat
 
 ## Sprint Retrospective Plan
 
-**Date/Time:** 10/12/2026, 7:00 PM (after sprint review)  
+**Date/Time:** 12/12/2026, 7:00 PM (after sprint review)  
 **Attendees:** Mahmoud, Hamza, Ahmed, and Anas
 
 **Format:**
@@ -266,7 +266,7 @@ Sprint 1 will be successful if:
 - Sprint 1 is planned with 8 story points because the team has no measured velocity yet and must also complete the project setup.
 - Customer and administrator destination screens are basic navigation placeholders in Sprint 1. Full venue browsing, booking and administrator features will be implemented in later sprints.
 - Only customers register through the application. Administrator accounts are created by the team using Firebase administration.
-- The internal deadline is 10/12/2026. Each sprint has one implementation owner. Mahmoud Nasser Abu Kraiem is confirmed as the Sprint 1 owner. The 24-hour effort estimate and meeting times remain subject to actual availability and team confirmation. The Scrum roles below remain unchanged.
+- The internal deadline is 12/12/2026. Each sprint has one implementation owner. Mahmoud Nasser Abu Kraiem is confirmed as the Sprint 1 owner. The 24-hour effort estimate and meeting times remain subject to actual availability and team confirmation. The Scrum roles below remain unchanged.
 
 ---
 
