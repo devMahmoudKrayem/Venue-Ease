@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "996504273785",
+    "project_id": "venue-ease-app",
+    "storage_bucket": "venue-ease-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:996504273785:android:022c2abd03fee5e18925a8",
+        "android_client_info": {
+          "package_name": "com.venueease.venue_ease"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCulEDoyeFgWCb3lzpVTQpAdpG0vQ14CQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
