@@ -83,4 +83,12 @@ class AppText {
     lineHeight: 26.4,
   );
   static final sheetOption = _geist(14, 500, AppColors.ink, lineHeight: 16.8);
+  static final splashWordmark = _geist(
+    27,
+    500,
+    AppColors.ink,
+    letterSpacing: -0.54,
+    lineHeight: 32,
+  );
+  static final splashStatus = _geist(14, 400, AppColors.ink, lineHeight: 19.6);
 }

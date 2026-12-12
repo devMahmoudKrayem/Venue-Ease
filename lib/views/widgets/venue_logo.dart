@@ -1,21 +1,46 @@
 import 'package:flutter/material.dart';
 
-/// VenueEase brand mark, drawn from the Figma vector paths (34 x 34 box).
+/// VenueEase brand mark, drawn from the Figma vector paths (34 x 34 base box).
 class VenueLogoMark extends StatelessWidget {
-  const VenueLogoMark({super.key});
+  final double size;
+  final Color color;
+  final Color dotColor;
+  final bool showDot;
+
+  const VenueLogoMark({
+    super.key,
+    this.size = 34,
+    this.color = const Color(0xFF14150E),
+    this.dotColor = const Color(0xFFC3E453),
+    this.showDot = true,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 34,
-      height: 34,
-      child: CustomPaint(painter: _VenueLogoPainter()),
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _VenueLogoPainter(
+          color: color,
+          dotColor: dotColor,
+          showDot: showDot,
+        ),
+      ),
     );
   }
 }
 
 class _VenueLogoPainter extends CustomPainter {
-  const _VenueLogoPainter();
+  final Color color;
+  final Color dotColor;
+  final bool showDot;
+
+  const _VenueLogoPainter({
+    required this.color,
+    required this.dotColor,
+    required this.showDot,
+  });
 
   static const _vOffset = Offset(3.399993896484375, 6.995361328125);
   static const _dotOffset = Offset(13.79425048828125, 6.206298828125);
@@ -62,16 +87,19 @@ class _VenueLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      _vPath().shift(_vOffset),
-      Paint()..color = const Color(0xFF14150E),
-    );
-    canvas.drawPath(
-      _dotPath().shift(_dotOffset),
-      Paint()..color = const Color(0xFFC3E453),
-    );
+    final scale = size.width / 34.0;
+    canvas.save();
+    canvas.scale(scale, scale);
+    canvas.drawPath(_vPath().shift(_vOffset), Paint()..color = color);
+    if (showDot) {
+      canvas.drawPath(_dotPath().shift(_dotOffset), Paint()..color = dotColor);
+    }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _VenueLogoPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.dotColor != dotColor ||
+      oldDelegate.showDot != showDot;
 }
