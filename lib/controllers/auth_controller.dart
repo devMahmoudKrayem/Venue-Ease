@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/auth_failure.dart';
 import '../models/registration_result.dart';
 import '../models/user_model.dart';
 import '../services/cloudinary_service.dart';
@@ -47,6 +50,24 @@ class AuthController {
     }
     if (value.length < 6) {
       return 'Password must be at least 6 characters';
+    }
+    return null;
+  }
+
+  String? validateLoginEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'This field is required';
+    }
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(value.trim())) {
+      return 'Enter a valid email address';
+    }
+    return null;
+  }
+
+  String? validateLoginPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'This field is required';
     }
     return null;
   }
@@ -178,6 +199,117 @@ class AuthController {
     } catch (e, stackTrace) {
       debugPrint('Session check skipped/failed: $e\n$stackTrace');
       return null;
+    }
+  }
+
+  /// Signs in with email and password, then fetches `users/{uid}` from
+  /// Firestore to resolve the user's role (`customer` vs `admin`).
+  ///
+  /// Throws [AuthFailure] with normalized error codes (`invalid-credentials`,
+  /// `network-error`, `too-many-requests`, etc.).
+  Future<UserModel> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final trimmedEmail = email.trim();
+    final UserCredential credential;
+    try {
+      credential = await _auth.signInWithEmailAndPassword(
+        email: trimmedEmail,
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthException(e);
+    } on SocketException {
+      throw const AuthFailure(
+        code: 'network-error',
+        message: 'No internet connection',
+      );
+    }
+
+    final user = credential.user!;
+    final uid = user.uid;
+
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (doc.exists && doc.data() != null) {
+        return UserModel.fromMap(doc.data()!);
+      }
+    } on SocketException {
+      throw const AuthFailure(
+        code: 'network-error',
+        message: 'No internet connection',
+      );
+    } catch (e, stackTrace) {
+      debugPrint(
+        'Firestore profile read during sign-in failed: $e\n$stackTrace',
+      );
+    }
+
+    // Fallback when a Firebase Auth user exists without a Firestore profile yet.
+    final displayParts = (user.displayName ?? '').trim().split(RegExp(r'\s+'));
+    final firstName = displayParts.isNotEmpty ? displayParts.first : '';
+    final lastName = displayParts.length > 1
+        ? displayParts.sublist(1).join(' ')
+        : '';
+    return UserModel(
+      uid: uid,
+      firstName: firstName,
+      lastName: lastName,
+      email: user.email ?? trimmedEmail,
+      role: 'customer',
+      photoUrl: user.photoURL,
+    );
+  }
+
+  /// Signs out the current Firebase Auth user.
+  Future<void> signOut() async {
+    await _auth.signOut();
+  }
+
+  /// Sends a Firebase password reset email after validating the address.
+  Future<void> sendPasswordResetEmail(String email) async {
+    final validationError = validateLoginEmail(email);
+    if (validationError != null) {
+      throw AuthFailure(code: 'invalid-email', message: validationError);
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthException(e);
+    } on SocketException {
+      throw const AuthFailure(
+        code: 'network-error',
+        message: 'No internet connection',
+      );
+    }
+  }
+
+  AuthFailure _mapAuthException(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+      case 'invalid-email':
+        return const AuthFailure(
+          code: 'invalid-credentials',
+          message: 'Incorrect email or password',
+        );
+      case 'network-request-failed':
+        return const AuthFailure(
+          code: 'network-error',
+          message: 'No internet connection',
+        );
+      case 'too-many-requests':
+        return const AuthFailure(
+          code: 'too-many-requests',
+          message: 'Too many attempts. Please try again later.',
+        );
+      default:
+        return AuthFailure(
+          code: e.code,
+          message: e.message ?? 'Sign in failed',
+        );
     }
   }
 
