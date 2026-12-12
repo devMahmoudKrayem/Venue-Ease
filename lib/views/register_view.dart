@@ -1,4 +1,6 @@
-﻿import 'package:firebase_auth/firebase_auth.dart';
+﻿import 'dart:typed_data';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -41,6 +43,8 @@ class _RegisterViewState extends State<RegisterView> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   String? _photoPath;
+  Uint8List? _photoBytes;
+  String? _photoFilename;
   String? _emailTakenError;
 
   @override
@@ -52,11 +56,17 @@ class _RegisterViewState extends State<RegisterView> {
     super.dispose();
   }
 
-  void _showMessage(String message, {SnackBarAction? action}) {
+  void _showMessage(
+    String message, {
+    SnackBarAction? action,
+    Duration duration = const Duration(seconds: 4),
+  }) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), action: action));
+      ..showSnackBar(
+        SnackBar(content: Text(message), action: action, duration: duration),
+      );
   }
 
   Future<void> _handlePhotoTap() async {
@@ -65,7 +75,11 @@ class _RegisterViewState extends State<RegisterView> {
     if (action == null || !mounted) return;
     switch (action) {
       case ProfilePhotoAction.remove:
-        setState(() => _photoPath = null);
+        setState(() {
+          _photoPath = null;
+          _photoBytes = null;
+          _photoFilename = null;
+        });
       case ProfilePhotoAction.takePhoto:
         await _pickWithPermission(ImageSource.camera);
       case ProfilePhotoAction.chooseFromLibrary:
@@ -110,16 +124,26 @@ class _RegisterViewState extends State<RegisterView> {
       );
       if (file == null || !mounted) return;
 
+      final bytes = await file.readAsBytes();
+      final rawName = file.name.isNotEmpty ? file.name : file.path;
+      final nameForValidation = rawName.split(RegExp(r'[\\/]')).last;
       final error = _authController.validateProfileImage(
-        file.path,
-        await file.length(),
+        nameForValidation,
+        bytes.length,
       );
       if (error != null) {
         _showMessage(error);
         return;
       }
-      if (mounted) setState(() => _photoPath = file.path);
-    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _photoPath = file.path;
+          _photoBytes = bytes;
+          _photoFilename = nameForValidation;
+        });
+      }
+    } catch (e) {
+      debugPrint('Profile photo pick failed: $e');
       _showMessage('Could not access the photo');
     }
   }
@@ -137,6 +161,8 @@ class _RegisterViewState extends State<RegisterView> {
         email: _emailController.text,
         password: _passwordController.text,
         profileImagePath: _photoPath,
+        profileImageBytes: _photoBytes,
+        profileImageFilename: _photoFilename,
       );
 
       final photoError = result.photoUploadError;
@@ -144,6 +170,9 @@ class _RegisterViewState extends State<RegisterView> {
         photoError == null
             ? 'Account created successfully!'
             : 'Account created, but your profile photo was not uploaded: $photoError',
+        duration: photoError == null
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 6),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -152,7 +181,8 @@ class _RegisterViewState extends State<RegisterView> {
       } else {
         _showMessage(e.message ?? 'Registration failed');
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Registration error: $e');
       _showMessage('An unexpected error occurred');
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -267,6 +297,7 @@ class _RegisterViewState extends State<RegisterView> {
                               const SizedBox(height: 12),
                               ProfilePhotoRow(
                                 photoPath: _photoPath,
+                                photoBytes: _photoBytes,
                                 isLoading: _isLoading,
                                 onTap: _isLoading ? null : _handlePhotoTap,
                               ),

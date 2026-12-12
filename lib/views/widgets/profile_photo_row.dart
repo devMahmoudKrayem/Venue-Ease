@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -7,19 +8,21 @@ import 'app_colors.dart';
 
 class ProfilePhotoRow extends StatelessWidget {
   final String? photoPath;
+  final Uint8List? photoBytes;
   final bool isLoading;
   final VoidCallback? onTap;
 
   const ProfilePhotoRow({
     super.key,
     this.photoPath,
+    this.photoBytes,
     this.isLoading = false,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = photoPath != null;
+    final hasPhoto = photoBytes != null || photoPath != null;
     final title = isLoading && hasPhoto
         ? 'Profile photo added'
         : hasPhoto
@@ -36,7 +39,11 @@ class ProfilePhotoRow extends StatelessWidget {
         height: 84,
         child: Row(
           children: [
-            _Avatar(photoPath: photoPath, showEdit: hasPhoto && !isLoading),
+            _Avatar(
+              photoPath: photoPath,
+              photoBytes: photoBytes,
+              showEdit: hasPhoto && !isLoading,
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -58,13 +65,18 @@ class ProfilePhotoRow extends StatelessWidget {
 
 class _Avatar extends StatelessWidget {
   final String? photoPath;
+  final Uint8List? photoBytes;
   final bool showEdit;
 
-  const _Avatar({required this.photoPath, required this.showEdit});
+  const _Avatar({
+    required this.photoPath,
+    required this.photoBytes,
+    required this.showEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = photoPath != null;
+    final hasPhoto = photoBytes != null || photoPath != null;
     return SizedBox(
       width: 72,
       height: 72,
@@ -74,14 +86,29 @@ class _Avatar extends StatelessWidget {
           Positioned.fill(
             child: hasPhoto
                 ? ClipOval(
-                    child: Image.file(
-                      File(photoPath!),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: AppColors.border,
-                        child: const Icon(Icons.person, color: Colors.white),
-                      ),
-                    ),
+                    child: photoBytes != null
+                        ? Image.memory(
+                            photoBytes!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: AppColors.border,
+                              child: const Icon(
+                                Icons.person,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        : Image.file(
+                            File(photoPath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: AppColors.border,
+                              child: const Icon(
+                                Icons.person,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                   )
                 : CustomPaint(
                     painter: _DashedCirclePainter(),
