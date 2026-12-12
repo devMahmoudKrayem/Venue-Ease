@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
+import 'package:venue_ease/models/auth_failure.dart';
 import 'package:venue_ease/models/user_model.dart';
 import 'package:venue_ease/services/cloudinary_service.dart';
 
@@ -43,7 +44,10 @@ class _FakeUserCredential implements UserCredential {
 
 class _FakeFirebaseAuth implements FirebaseAuth {
   final _FakeUser? fakeUser;
-  _FakeFirebaseAuth(this.fakeUser);
+  final FirebaseAuthException? signInError;
+  int signOutCalls = 0;
+
+  _FakeFirebaseAuth(this.fakeUser, {this.signInError});
 
   @override
   User? get currentUser => fakeUser;
@@ -54,6 +58,20 @@ class _FakeFirebaseAuth implements FirebaseAuth {
     required String password,
   }) async {
     return _FakeUserCredential(fakeUser!);
+  }
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    if (signInError != null) throw signInError!;
+    return _FakeUserCredential(fakeUser!);
+  }
+
+  @override
+  Future<void> signOut() async {
+    signOutCalls++;
   }
 
   @override
@@ -314,6 +332,143 @@ void main() {
         user.photoUrl,
         'https://res.cloudinary.com/demo/image/upload/sara.jpg',
       );
+    });
+  });
+
+  group('AuthController Login Validation, Sign In & Sign Out', () {
+    test(
+      'validateLoginEmail and validateLoginPassword return expected errors',
+      () {
+        expect(
+          authController.validateLoginEmail(null),
+          'This field is required',
+        );
+        expect(authController.validateLoginEmail(''), 'This field is required');
+        expect(
+          authController.validateLoginEmail('bad-email'),
+          'Enter a valid email address',
+        );
+        expect(authController.validateLoginEmail('user@venueease.com'), isNull);
+
+        expect(
+          authController.validateLoginPassword(null),
+          'This field is required',
+        );
+        expect(
+          authController.validateLoginPassword(''),
+          'This field is required',
+        );
+        expect(authController.validateLoginPassword('secret'), isNull);
+      },
+    );
+
+    test('signIn returns customer UserModel from Firestore', () async {
+      final firestore = _FakeFirestore();
+      firestore.users['cust_1'] = {
+        'uid': 'cust_1',
+        'firstName': 'Lina',
+        'lastName': 'Haddad',
+        'email': 'lina@venueease.com',
+        'role': 'customer',
+      };
+      final controller = AuthController(
+        auth: _FakeFirebaseAuth(_FakeUser('cust_1')),
+        firestore: firestore,
+      );
+
+      final user = await controller.signIn(
+        email: 'lina@venueease.com',
+        password: 'password123',
+      );
+      expect(user.uid, 'cust_1');
+      expect(user.role, 'customer');
+      expect(user.fullName, 'Lina Haddad');
+    });
+
+    test('signIn returns admin UserModel from Firestore', () async {
+      final firestore = _FakeFirestore();
+      firestore.users['adm_1'] = {
+        'uid': 'adm_1',
+        'firstName': 'Omar',
+        'lastName': 'Admin',
+        'email': 'admin@venueease.com',
+        'role': 'admin',
+      };
+      final controller = AuthController(
+        auth: _FakeFirebaseAuth(_FakeUser('adm_1')),
+        firestore: firestore,
+      );
+
+      final user = await controller.signIn(
+        email: 'admin@venueease.com',
+        password: 'password123',
+      );
+      expect(user.uid, 'adm_1');
+      expect(user.role, 'admin');
+    });
+
+    test(
+      'signIn maps wrong-password and invalid-credential to AuthFailure',
+      () async {
+        for (final code in ['wrong-password', 'invalid-credential']) {
+          final controller = AuthController(
+            auth: _FakeFirebaseAuth(
+              null,
+              signInError: FirebaseAuthException(code: code),
+            ),
+            firestore: _FakeFirestore(),
+          );
+
+          await expectLater(
+            controller.signIn(email: 'a@b.com', password: 'wrong'),
+            throwsA(
+              isA<AuthFailure>()
+                  .having(
+                    (e) => e.isInvalidCredentials,
+                    'isInvalidCredentials',
+                    isTrue,
+                  )
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    'Incorrect email or password',
+                  ),
+            ),
+          );
+        }
+      },
+    );
+
+    test('signIn maps network-request-failed to network AuthFailure', () async {
+      final controller = AuthController(
+        auth: _FakeFirebaseAuth(
+          null,
+          signInError: FirebaseAuthException(code: 'network-request-failed'),
+        ),
+        firestore: _FakeFirestore(),
+      );
+
+      await expectLater(
+        controller.signIn(email: 'a@b.com', password: 'password123'),
+        throwsA(
+          isA<AuthFailure>().having(
+            (e) => e.isNetworkError,
+            'isNetworkError',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
+    test('signOut delegates to FirebaseAuth.signOut', () async {
+      final fakeAuth = _FakeFirebaseAuth(_FakeUser('u1'));
+      final controller = AuthController(
+        auth: fakeAuth,
+        firestore: _FakeFirestore(),
+      );
+
+      await controller.signOut();
+      expect(fakeAuth.signOutCalls, 1);
     });
   });
 }
