@@ -1,7 +1,7 @@
-// Paste your Cloudinary values below (Dashboard -> Settings -> Upload ->
-// Upload presets -> an *Unsigned* preset), or pass them with --dart-define.
-// Never put the API secret in client code:
-//   flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=yyy
+// Cloudinary Product Environment settings (Unsigned Upload Preset only).
+// Never put a Cloudinary API Secret in client-side code; values can still be
+// overridden at build time with --dart-define=CLOUDINARY_CLOUD_NAME=... and
+// --dart-define=CLOUDINARY_UPLOAD_PRESET=...
 class CloudinaryConfig {
   static const String cloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD_NAME',

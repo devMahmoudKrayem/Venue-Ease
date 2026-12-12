@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:venue_ease/config/cloudinary_config.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
 import 'package:venue_ease/services/cloudinary_service.dart';
 
@@ -54,37 +55,45 @@ void main() {
       if (file.existsSync()) file.deleteSync();
     });
 
-    test('returns secure_url and posts unsigned preset', () async {
-      late http.BaseRequest captured;
-      final service = CloudinaryService(
-        cloudName: 'demo',
-        uploadPreset: 'preset',
-        client: MockClient.streaming((request, body) async {
-          captured = request;
-          return http.StreamedResponse(
-            Stream.value(utf8.encode('{"secure_url":"https://x/y.jpg"}')),
-            200,
-          );
-        }),
-      );
-
-      final url = await service.uploadImage(file.path);
-
-      expect(url, 'https://x/y.jpg');
-      expect(
-        captured.url.toString(),
-        'https://api.cloudinary.com/v1_1/demo/image/upload',
-      );
-      final fields = (captured as http.MultipartRequest).fields;
-      expect(fields['upload_preset'], 'preset');
-      expect(fields['folder'], 'venue_ease/profile_photos');
-      expect(fields.keys, unorderedEquals(['upload_preset', 'folder']));
-      final files = (captured as http.MultipartRequest).files;
-      expect(files.single.field, 'file');
-      expect(files.single.filename, 'venue_ease_test.jpg');
-      expect(files.single.length, 3);
-      expect(fields.containsKey('api_secret'), isFalse);
+    test('CloudinaryConfig defaults are active and configured', () {
+      expect(CloudinaryConfig.cloudName, 'dkirz5ucj');
+      expect(CloudinaryConfig.uploadPreset, 'venue_ease_unsigned');
+      expect(CloudinaryConfig.profilePhotosFolder, 'venue_ease/profile_photos');
+      expect(CloudinaryConfig.isConfigured, isTrue);
     });
+
+    test(
+      'returns secure_url and posts unsigned preset using config defaults',
+      () async {
+        late http.BaseRequest captured;
+        final service = CloudinaryService(
+          client: MockClient.streaming((request, body) async {
+            captured = request;
+            return http.StreamedResponse(
+              Stream.value(utf8.encode('{"secure_url":"https://x/y.jpg"}')),
+              200,
+            );
+          }),
+        );
+
+        final url = await service.uploadImage(file.path);
+
+        expect(url, 'https://x/y.jpg');
+        expect(
+          captured.url.toString(),
+          'https://api.cloudinary.com/v1_1/dkirz5ucj/image/upload',
+        );
+        final fields = (captured as http.MultipartRequest).fields;
+        expect(fields['upload_preset'], 'venue_ease_unsigned');
+        expect(fields['folder'], 'venue_ease/profile_photos');
+        expect(fields.keys, unorderedEquals(['upload_preset', 'folder']));
+        final files = (captured as http.MultipartRequest).files;
+        expect(files.single.field, 'file');
+        expect(files.single.filename, 'venue_ease_test.jpg');
+        expect(files.single.length, 3);
+        expect(fields.containsKey('api_secret'), isFalse);
+      },
+    );
 
     test('throws with Cloudinary error message on failure', () async {
       final service = CloudinaryService(
@@ -111,7 +120,10 @@ void main() {
     });
 
     test('throws when not configured', () {
-      final service = CloudinaryService();
+      final service = CloudinaryService(
+        cloudName: 'YOUR_CLOUD_NAME',
+        uploadPreset: 'YOUR_UNSIGNED_UPLOAD_PRESET',
+      );
       expect(
         service.uploadImage(file.path),
         throwsA(isA<CloudinaryUploadException>()),
