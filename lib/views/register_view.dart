@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/permission_controller.dart';
+import 'customer_home_view.dart';
+import 'login_view.dart';
 import 'widgets/app_colors.dart';
 import 'widgets/profile_photo_row.dart';
 import 'widgets/profile_photo_sheet.dart';
@@ -174,6 +176,16 @@ class _RegisterViewState extends State<RegisterView> {
             ? const Duration(seconds: 4)
             : const Duration(seconds: 6),
       );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => CustomerHomeView(
+            user: result.user,
+            authController: _authController,
+          ),
+        ),
+        (_) => false,
+      );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       if (e.code == 'email-already-in-use') {
@@ -255,6 +267,23 @@ class _RegisterViewState extends State<RegisterView> {
     );
   }
 
+  void _navigateToLogin() {
+    if (widget.onSignIn != null) {
+      widget.onSignIn!();
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => LoginView(authController: _authController),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -274,9 +303,7 @@ class _RegisterViewState extends State<RegisterView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         RegisterHeader(
-                          onBack: _isLoading
-                              ? null
-                              : () => Navigator.of(context).maybePop(),
+                          onBack: _isLoading ? null : _navigateToLogin,
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
@@ -442,7 +469,7 @@ class _RegisterViewState extends State<RegisterView> {
                 Text('Already have an account?', style: AppText.caption),
                 const SizedBox(width: 6),
                 InkWell(
-                  onTap: _isLoading ? null : widget.onSignIn,
+                  onTap: _isLoading ? null : _navigateToLogin,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text('Sign in', style: AppText.link),
