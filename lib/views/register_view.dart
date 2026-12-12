@@ -1,10 +1,25 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../controllers/auth_controller.dart';
+import 'widgets/app_colors.dart';
+import 'widgets/profile_photo_row.dart';
+import 'widgets/profile_photo_sheet.dart';
+import 'widgets/register_header.dart';
+import 'widgets/venue_promo_banner.dart';
 
 class RegisterView extends StatefulWidget {
-  const RegisterView({super.key});
+  final AuthController? authController;
+  final VoidCallback? onSignIn;
+  final ImagePicker? imagePicker;
+
+  const RegisterView({
+    super.key,
+    this.authController,
+    this.onSignIn,
+    this.imagePicker,
+  });
 
   @override
   State<RegisterView> createState() => _RegisterViewState();
@@ -12,31 +27,70 @@ class RegisterView extends StatefulWidget {
 
 class _RegisterViewState extends State<RegisterView> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authController = AuthController();
+  late final AuthController _authController =
+      widget.authController ?? AuthController();
+  late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
 
   bool _isLoading = false;
+  bool _obscurePassword = true;
+  String? _photoPath;
+  String? _emailTakenError;
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  Future<void> _handlePhotoTap() async {
+    final action = await showProfilePhotoSheet(context);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case ProfilePhotoAction.remove:
+        setState(() => _photoPath = null);
+      case ProfilePhotoAction.takePhoto:
+        await _pick(ImageSource.camera);
+      case ProfilePhotoAction.chooseFromLibrary:
+        await _pick(ImageSource.gallery);
+    }
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (file != null && mounted) setState(() => _photoPath = file.path);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not access the photo')),
+      );
+    }
+  }
+
   Future<void> _handleRegister() async {
+    setState(() => _emailTakenError = null);
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
     try {
       await _authController.registerCustomer(
-        fullName: _nameController.text,
+        firstName: _firstNameController.text,
+        lastName: _lastNameController.text,
         email: _emailController.text,
         password: _passwordController.text,
+        profileImagePath: _photoPath,
       );
 
       if (!mounted) return;
@@ -45,9 +99,13 @@ class _RegisterViewState extends State<RegisterView> {
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Registration failed')),
-      );
+      if (e.code == 'email-already-in-use') {
+        setState(() => _emailTakenError = 'This email is already registered');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message ?? 'Registration failed')),
+        );
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -58,49 +116,268 @@ class _RegisterViewState extends State<RegisterView> {
     }
   }
 
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  InputDecoration _decoration(String hint, {Widget? suffix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: AppText.fieldHint,
+      filled: true,
+      fillColor: AppColors.inputFill,
+      isDense: true,
+      suffixIcon: suffix,
+      suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      contentPadding: EdgeInsets.fromLTRB(
+        18,
+        17.125,
+        suffix == null ? 18 : 6,
+        17.125,
+      ),
+      border: _border(AppColors.border),
+      enabledBorder: _border(AppColors.border),
+      disabledBorder: _border(AppColors.border),
+      focusedBorder: _border(AppColors.ink, 1.5),
+      errorBorder: _border(AppColors.error, 1.5),
+      focusedErrorBorder: _border(AppColors.error, 1.5),
+      errorStyle: AppText.error,
+      errorMaxLines: 2,
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    required String? Function(String?) validator,
+    TextInputType? keyboardType,
+    bool obscure = false,
+    Widget? suffix,
+    String? forcedError,
+    ValueChanged<String>? onChanged,
+    TextInputAction? action,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppText.fieldLabel),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          enabled: !_isLoading,
+          keyboardType: keyboardType,
+          obscureText: obscure,
+          textInputAction: action,
+          forceErrorText: forcedError,
+          onChanged: onChanged,
+          validator: validator,
+          decoration: _decoration(hint, suffix: suffix),
+          style: AppText.fieldValue,
+          cursorColor: AppColors.ink,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Customer Account')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Full Name'),
-                validator: _authController.validateName,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(labelText: 'Email'),
-                keyboardType: TextInputType.emailAddress,
-                validator: _authController.validateEmail,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Password'),
-                obscureText: true,
-                validator: _authController.validatePassword,
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleRegister,
-                  child: _isLoading
-                      ? const CircularProgressIndicator()
-                      : const Text('Register'),
+      backgroundColor: AppColors.scaffold,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        RegisterHeader(
+                          onBack: _isLoading
+                              ? null
+                              : () => Navigator.of(context).maybePop(),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const VenuePromoBanner(),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Create your account',
+                                style: AppText.headline,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Send booking requests and follow them online.',
+                                style: AppText.body,
+                              ),
+                              const SizedBox(height: 12),
+                              ProfilePhotoRow(
+                                photoPath: _photoPath,
+                                isLoading: _isLoading,
+                                onTap: _isLoading ? null : _handlePhotoTap,
+                              ),
+                              const SizedBox(height: 12),
+                              Opacity(
+                                opacity: _isLoading ? 0.6 : 1,
+                                child: _buildFormFields(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        _buildFooter(),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _field(
+                label: 'First name',
+                hint: 'First name',
+                controller: _firstNameController,
+                validator: _authController.validateRequired,
+                action: TextInputAction.next,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _field(
+                label: 'Last name',
+                hint: 'Last name',
+                controller: _lastNameController,
+                validator: _authController.validateRequired,
+                action: TextInputAction.next,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _field(
+          label: 'Email',
+          hint: 'name@example.com',
+          controller: _emailController,
+          validator: _authController.validateEmail,
+          keyboardType: TextInputType.emailAddress,
+          forcedError: _emailTakenError,
+          action: TextInputAction.next,
+          onChanged: (_) {
+            if (_emailTakenError != null) {
+              setState(() => _emailTakenError = null);
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+        _field(
+          label: 'Password',
+          hint: 'At least 6 characters',
+          controller: _passwordController,
+          validator: _authController.validatePassword,
+          obscure: _obscurePassword,
+          action: TextInputAction.done,
+          suffix: IconButton(
+            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+            onPressed: _isLoading
+                ? null
+                : () => setState(() => _obscurePassword = !_obscurePassword),
+            icon: Icon(
+              _obscurePassword
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+              color: AppColors.muted,
+            ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildFooter() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 56,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.button,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.button,
+                disabledForegroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                textStyle: AppText.button,
+              ),
+              onPressed: _isLoading ? null : _handleRegister,
+              child: _isLoading
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.lime,
+                            backgroundColor: Color(0x40FFFFFF),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text('Creating account', style: AppText.button),
+                      ],
+                    )
+                  : Text('Create account', style: AppText.button),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Already have an account?', style: AppText.caption),
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: _isLoading ? null : widget.onSignIn,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Sign in', style: AppText.link),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
