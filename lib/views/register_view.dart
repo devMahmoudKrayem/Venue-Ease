@@ -1,8 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
+﻿import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/permission_controller.dart';
 import 'widgets/app_colors.dart';
 import 'widgets/profile_photo_row.dart';
 import 'widgets/profile_photo_sheet.dart';
@@ -11,12 +12,14 @@ import 'widgets/venue_promo_banner.dart';
 
 class RegisterView extends StatefulWidget {
   final AuthController? authController;
+  final PermissionController permissionController;
   final VoidCallback? onSignIn;
   final ImagePicker? imagePicker;
 
   const RegisterView({
     super.key,
     this.authController,
+    this.permissionController = const PermissionController(),
     this.onSignIn,
     this.imagePicker,
   });
@@ -49,16 +52,51 @@ class _RegisterViewState extends State<RegisterView> {
     super.dispose();
   }
 
+  void _showMessage(String message, {SnackBarAction? action}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
   Future<void> _handlePhotoTap() async {
+    // The sheet is fully closed before any permission dialog is shown.
     final action = await showProfilePhotoSheet(context);
     if (action == null || !mounted) return;
     switch (action) {
       case ProfilePhotoAction.remove:
         setState(() => _photoPath = null);
       case ProfilePhotoAction.takePhoto:
-        await _pick(ImageSource.camera);
+        await _pickWithPermission(ImageSource.camera);
       case ProfilePhotoAction.chooseFromLibrary:
-        await _pick(ImageSource.gallery);
+        await _pickWithPermission(ImageSource.gallery);
+    }
+  }
+
+  Future<void> _pickWithPermission(ImageSource source) async {
+    final isCamera = source == ImageSource.camera;
+    final permissions = widget.permissionController;
+    final result = isCamera
+        ? await permissions.requestCameraPermission()
+        : await permissions.requestGalleryPermission();
+    if (!mounted) return;
+
+    final target = isCamera ? 'Camera' : 'Gallery';
+    switch (result) {
+      case MediaPermissionResult.granted:
+        await _pick(source);
+      case MediaPermissionResult.denied:
+        _showMessage(
+          '$target access is needed to ${isCamera ? 'take' : 'pick'} a profile photo.',
+        );
+      case MediaPermissionResult.permanentlyDenied:
+        _showMessage(
+          '$target access is blocked. Enable it in Settings to add a profile photo.',
+          action: SnackBarAction(
+            label: 'Open Settings',
+            onPressed: permissions.openDeviceSettings,
+          ),
+        );
     }
   }
 
@@ -66,15 +104,23 @@ class _RegisterViewState extends State<RegisterView> {
     try {
       final file = await _picker.pickImage(
         source: source,
-        maxWidth: 1024,
-        imageQuality: 85,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
       );
-      if (file != null && mounted) setState(() => _photoPath = file.path);
+      if (file == null || !mounted) return;
+
+      final error = _authController.validateProfileImage(
+        file.path,
+        await file.length(),
+      );
+      if (error != null) {
+        _showMessage(error);
+        return;
+      }
+      if (mounted) setState(() => _photoPath = file.path);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not access the photo')),
-      );
+      _showMessage('Could not access the photo');
     }
   }
 
@@ -85,7 +131,7 @@ class _RegisterViewState extends State<RegisterView> {
     setState(() => _isLoading = true);
 
     try {
-      await _authController.registerCustomer(
+      final photoOk = await _authController.registerCustomer(
         firstName: _firstNameController.text,
         lastName: _lastNameController.text,
         email: _emailController.text,
@@ -93,24 +139,20 @@ class _RegisterViewState extends State<RegisterView> {
         profileImagePath: _photoPath,
       );
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Account created successfully!')),
+      _showMessage(
+        photoOk
+            ? 'Account created successfully!'
+            : 'Account created, but the profile photo could not be uploaded.',
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       if (e.code == 'email-already-in-use') {
         setState(() => _emailTakenError = 'This email is already registered');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? 'Registration failed')),
-        );
+        _showMessage(e.message ?? 'Registration failed');
       }
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('An unexpected error occurred')),
-      );
+      _showMessage('An unexpected error occurred');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
