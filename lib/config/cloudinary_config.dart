@@ -1,16 +1,15 @@
-/// Cloudinary settings. Only an *unsigned upload preset* is used; never put an
-/// API secret in client code.
-///
-/// Provide real values at build time:
-/// `flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=yyy`
+// Paste your Cloudinary values below (Dashboard -> Settings -> Upload ->
+// Upload presets -> an *Unsigned* preset), or pass them with --dart-define.
+// Never put the API secret in client code:
+//   flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=yyy
 class CloudinaryConfig {
   static const String cloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD_NAME',
-    defaultValue: 'YOUR_CLOUD_NAME',
+    defaultValue: 'dkirz5ucj',
   );
   static const String uploadPreset = String.fromEnvironment(
     'CLOUDINARY_UPLOAD_PRESET',
-    defaultValue: 'YOUR_UNSIGNED_UPLOAD_PRESET',
+    defaultValue: 'venue_ease_unsigned',
   );
   static const String profilePhotosFolder = 'venue_ease/profile_photos';
 
