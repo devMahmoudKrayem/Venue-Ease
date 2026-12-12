@@ -42,16 +42,34 @@ class _FakeUserCredential implements UserCredential {
 }
 
 class _FakeFirebaseAuth implements FirebaseAuth {
-  final _FakeUser fakeUser;
+  final _FakeUser? fakeUser;
   _FakeFirebaseAuth(this.fakeUser);
+
+  @override
+  User? get currentUser => fakeUser;
 
   @override
   Future<UserCredential> createUserWithEmailAndPassword({
     required String email,
     required String password,
   }) async {
-    return _FakeUserCredential(fakeUser);
+    return _FakeUserCredential(fakeUser!);
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _FakeDocumentSnapshot implements DocumentSnapshot<Map<String, dynamic>> {
+  final Map<String, dynamic>? _data;
+  _FakeDocumentSnapshot(this._data);
+
+  @override
+  bool get exists => _data != null;
+
+  @override
+  Map<String, dynamic>? data() => _data;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -67,6 +85,13 @@ class _FakeDocumentReference
   @override
   Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
     store[docId] = Map<String, dynamic>.from(data);
+  }
+
+  @override
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([
+    GetOptions? options,
+  ]) async {
+    return _FakeDocumentSnapshot(store[docId]);
   }
 
   @override
@@ -248,6 +273,47 @@ void main() {
       expect(fakeFirestore.users['uid_42']?['role'], 'customer');
       expect(fakeUser.updatedDisplayName, 'Hamza Barakat');
       expect(fakeUser.updatedPhotoUrl, expectedUrl);
+    });
+  });
+
+  group('AuthController.checkCurrentSession', () {
+    test('returns null safely when Firebase is not initialized', () async {
+      final controller = AuthController();
+      expect(await controller.checkCurrentSession(), isNull);
+    });
+
+    test('returns null when no user is signed in', () async {
+      final controller = AuthController(
+        auth: _FakeFirebaseAuth(null),
+        firestore: _FakeFirestore(),
+      );
+      expect(await controller.checkCurrentSession(), isNull);
+    });
+
+    test('returns UserModel when signed-in user profile exists', () async {
+      final firestore = _FakeFirestore();
+      firestore.users['uid_99'] = {
+        'uid': 'uid_99',
+        'firstName': 'Sara',
+        'lastName': 'Ali',
+        'email': 'sara@venueease.com',
+        'role': 'customer',
+        'photoUrl': 'https://res.cloudinary.com/demo/image/upload/sara.jpg',
+      };
+      final controller = AuthController(
+        auth: _FakeFirebaseAuth(_FakeUser('uid_99')),
+        firestore: firestore,
+      );
+
+      final user = await controller.checkCurrentSession();
+      expect(user, isNotNull);
+      expect(user!.uid, 'uid_99');
+      expect(user.fullName, 'Sara Ali');
+      expect(user.role, 'customer');
+      expect(
+        user.photoUrl,
+        'https://res.cloudinary.com/demo/image/upload/sara.jpg',
+      );
     });
   });
 }
