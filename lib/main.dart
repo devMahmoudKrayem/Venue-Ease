@@ -1,7 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'views/register_view.dart';
+import 'views/splash_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,7 +18,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'VenueEase',
       theme: ThemeData(primarySwatch: Colors.blue),
-      home: const RegisterView(),
+      home: const SplashView(),
     );
   }
 }
