@@ -15,27 +15,27 @@ class AuthController {
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
 
-  String? validateName(String? value) {
+  String? validateRequired(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Full name is required';
+      return 'This field is required';
     }
     return null;
   }
 
   String? validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Email is required';
+      return 'This field is required';
     }
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(value.trim())) {
-      return 'Enter a valid email';
+      return 'Please enter a valid email address';
     }
     return null;
   }
 
   String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Password is required';
+      return 'This field is required';
     }
     if (value.length < 6) {
       return 'Password must be at least 6 characters';
@@ -43,10 +43,18 @@ class AuthController {
     return null;
   }
 
+  /// Creates the Auth user and Firestore profile.
+  ///
+  /// Firebase Storage is not configured for this project (Spark plan), so the
+  /// picked [profileImagePath] is not uploaded; [photoUrl] (if provided) is
+  /// stored as-is, otherwise `photoUrl` is saved as null.
   Future<void> registerCustomer({
-    required String fullName,
+    required String firstName,
+    required String lastName,
     required String email,
     required String password,
+    String? profileImagePath,
+    String? photoUrl,
   }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
@@ -54,14 +62,15 @@ class AuthController {
     );
 
     final uid = credential.user!.uid;
-    await credential.user!.updateDisplayName(fullName.trim());
-
     final newUser = UserModel(
       uid: uid,
-      fullName: fullName.trim(),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       email: email.trim(),
       role: 'customer',
+      photoUrl: photoUrl,
     );
+    await credential.user!.updateDisplayName(newUser.fullName);
 
     await _firestore.collection('users').doc(uid).set(newUser.toMap());
   }
