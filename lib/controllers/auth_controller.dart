@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
+import '../models/registration_result.dart';
 import '../models/user_model.dart';
 import '../services/cloudinary_service.dart';
 
@@ -68,10 +70,11 @@ class AuthController {
   ///
   /// If [profileImagePath] is given, the image is uploaded to Cloudinary
   /// (unsigned preset) and the returned `secure_url` is saved as `photoUrl` in
-  /// Firestore and on the Auth profile. A failed upload never blocks account
-  /// creation; in that case `photoUrl` stays null and `false` is returned.
-  /// Returns `true` when no photo was requested or it was uploaded.
-  Future<bool> registerCustomer({
+  /// Firestore and on the Auth profile. A failed upload never leaves an
+  /// orphaned Auth user: the Firestore document is still written with
+  /// `photoUrl: null` and the reason is returned in
+  /// [RegistrationResult.photoUploadError].
+  Future<RegistrationResult> registerCustomer({
     required String firstName,
     required String lastName,
     required String email,
@@ -86,16 +89,16 @@ class AuthController {
     final user = credential.user!;
     final uid = user.uid;
 
-    var photoOk = true;
-    var resolvedPhotoUrl = photoUrl;
-    if (profileImagePath != null && profileImagePath.isNotEmpty) {
+    String? resolvedPhotoUrl = photoUrl;
+    String? photoUploadError;
+    if (profileImagePath != null && profileImagePath.trim().isNotEmpty) {
       try {
-        resolvedPhotoUrl = await _cloudinary.uploadImage(
-          profileImagePath,
-          publicId: uid,
-        );
-      } catch (_) {
-        photoOk = false;
+        resolvedPhotoUrl = await _cloudinary.uploadImage(profileImagePath);
+      } catch (e) {
+        debugPrint('Cloudinary upload failed: $e');
+        photoUploadError = e is CloudinaryUploadException
+            ? e.message
+            : e.toString();
       }
     }
 
@@ -107,12 +110,22 @@ class AuthController {
       role: 'customer',
       photoUrl: resolvedPhotoUrl,
     );
-    await user.updateDisplayName(newUser.fullName);
-    if (resolvedPhotoUrl != null) {
-      await user.updatePhotoURL(resolvedPhotoUrl);
+
+    // Write Firestore first so the profile exists even if the Auth profile
+    // updates below fail.
+    await _firestore.collection('users').doc(uid).set(newUser.toMap());
+    try {
+      await user.updateDisplayName(newUser.fullName);
+      if (resolvedPhotoUrl != null) {
+        await user.updatePhotoURL(resolvedPhotoUrl);
+      }
+    } catch (e) {
+      debugPrint('Auth profile update failed: $e');
     }
 
-    await _firestore.collection('users').doc(uid).set(newUser.toMap());
-    return photoOk;
+    return RegistrationResult(
+      user: newUser,
+      photoUploadError: photoUploadError,
+    );
   }
 }

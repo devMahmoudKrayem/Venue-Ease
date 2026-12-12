@@ -131,7 +131,7 @@ class _RegisterViewState extends State<RegisterView> {
     setState(() => _isLoading = true);
 
     try {
-      final photoOk = await _authController.registerCustomer(
+      final result = await _authController.registerCustomer(
         firstName: _firstNameController.text,
         lastName: _lastNameController.text,
         email: _emailController.text,
@@ -139,10 +139,11 @@ class _RegisterViewState extends State<RegisterView> {
         profileImagePath: _photoPath,
       );
 
+      final photoError = result.photoUploadError;
       _showMessage(
-        photoOk
+        photoError == null
             ? 'Account created successfully!'
-            : 'Account created, but the profile photo could not be uploaded.',
+            : 'Account created, but your profile photo was not uploaded: $photoError',
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
