@@ -19,6 +19,7 @@ class VenuePromoBanner extends StatelessWidget {
             Image.asset(
               'assets/images/register_banner.png',
               fit: BoxFit.cover,
+              cacheWidth: 780,
               errorBuilder: (_, _, _) => const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
