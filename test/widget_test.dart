@@ -19,6 +19,8 @@ class _EmailTakenController extends AuthController {
     required String email,
     required String password,
     String? profileImagePath,
+    Uint8List? profileImageBytes,
+    String? profileImageFilename,
     String? photoUrl,
   }) async {
     throw FirebaseAuthException(code: 'email-already-in-use');
@@ -27,6 +29,8 @@ class _EmailTakenController extends AuthController {
 
 class _RecordingController extends AuthController {
   String? lastProfileImagePath;
+  Uint8List? lastProfileImageBytes;
+  String? lastProfileImageFilename;
   final String? photoUploadError;
 
   _RecordingController({this.photoUploadError});
@@ -38,9 +42,13 @@ class _RecordingController extends AuthController {
     required String email,
     required String password,
     String? profileImagePath,
+    Uint8List? profileImageBytes,
+    String? profileImageFilename,
     String? photoUrl,
   }) async {
     lastProfileImagePath = profileImagePath;
+    lastProfileImageBytes = profileImageBytes;
+    lastProfileImageFilename = profileImageFilename;
     return RegistrationResult(
       user: UserModel(
         uid: 'uid_1',
@@ -309,6 +317,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.lastProfileImagePath, tempFile.path);
+    expect(controller.lastProfileImageBytes, Uint8List.fromList([1, 2, 3, 4]));
+    expect(controller.lastProfileImageFilename, 'widget_photo_test.jpg');
     expect(find.textContaining('Upload preset not found'), findsOneWidget);
   });
 }

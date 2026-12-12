@@ -1,6 +1,105 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
 import 'package:venue_ease/models/user_model.dart';
+import 'package:venue_ease/services/cloudinary_service.dart';
+
+class _FakeUser implements User {
+  @override
+  final String uid;
+  String? updatedDisplayName;
+  String? updatedPhotoUrl;
+
+  _FakeUser(this.uid);
+
+  @override
+  Future<void> updateDisplayName(String? displayName) async {
+    updatedDisplayName = displayName;
+  }
+
+  @override
+  Future<void> updatePhotoURL(String? photoURL) async {
+    updatedPhotoUrl = photoURL;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeUserCredential implements UserCredential {
+  @override
+  final User user;
+  _FakeUserCredential(this.user);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeFirebaseAuth implements FirebaseAuth {
+  final _FakeUser fakeUser;
+  _FakeFirebaseAuth(this.fakeUser);
+
+  @override
+  Future<UserCredential> createUserWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    return _FakeUserCredential(fakeUser);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _FakeDocumentReference
+    implements DocumentReference<Map<String, dynamic>> {
+  final Map<String, Map<String, dynamic>> store;
+  final String docId;
+  _FakeDocumentReference(this.store, this.docId);
+
+  @override
+  Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
+    store[docId] = Map<String, dynamic>.from(data);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _FakeCollectionReference
+    implements CollectionReference<Map<String, dynamic>> {
+  final Map<String, Map<String, dynamic>> store;
+  _FakeCollectionReference(this.store);
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) {
+    return _FakeDocumentReference(store, path ?? '');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeFirestore implements FirebaseFirestore {
+  final Map<String, Map<String, dynamic>> users = {};
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) {
+    expect(collectionPath, 'users');
+    return _FakeCollectionReference(users);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late AuthController authController;
@@ -109,6 +208,46 @@ void main() {
       expect(map['role'], 'customer');
       expect(map['photoUrl'], isNull);
       expect(map.containsKey('createdAt'), isTrue);
+    });
+  });
+
+  group('AuthController Registration & Photo Persistence', () {
+    test('awaits Cloudinary upload and persists secure_url to Firestore and Auth', () async {
+      const expectedUrl =
+          'https://res.cloudinary.com/dkirz5ucj/image/upload/v170000/avatar.jpg';
+      final fakeUser = _FakeUser('uid_42');
+      final fakeAuth = _FakeFirebaseAuth(fakeUser);
+      final fakeFirestore = _FakeFirestore();
+      final cloudinary = CloudinaryService(
+        client: MockClient.streaming((request, body) async {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('{"secure_url":"$expectedUrl"}')),
+            200,
+          );
+        }),
+      );
+
+      final controller = AuthController(
+        auth: fakeAuth,
+        firestore: fakeFirestore,
+        cloudinary: cloudinary,
+      );
+
+      final result = await controller.registerCustomer(
+        firstName: 'Hamza',
+        lastName: 'Barakat',
+        email: 'hamza@venueease.com',
+        password: 'password123',
+        profileImageBytes: Uint8List.fromList([1, 2, 3, 4]),
+        profileImageFilename: 'avatar.jpg',
+      );
+
+      expect(result.photoUploadError, isNull);
+      expect(result.user.photoUrl, expectedUrl);
+      expect(fakeFirestore.users['uid_42']?['photoUrl'], expectedUrl);
+      expect(fakeFirestore.users['uid_42']?['role'], 'customer');
+      expect(fakeUser.updatedDisplayName, 'Hamza Barakat');
+      expect(fakeUser.updatedPhotoUrl, expectedUrl);
     });
   });
 }
