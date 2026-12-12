@@ -8,7 +8,10 @@ import 'package:venue_ease/models/user_model.dart';
 import 'package:venue_ease/views/admin_dashboard_view.dart';
 import 'package:venue_ease/views/customer_home_view.dart';
 import 'package:venue_ease/views/login_view.dart';
+import 'package:venue_ease/views/widgets/login_venue_collage.dart';
 import 'package:venue_ease/views/widgets/network_error_banner.dart';
+
+import 'helpers/tiny_image_asset_bundle.dart';
 
 class _StubLoginController extends AuthController {
   final Future<UserModel> Function(String email, String password)? onSignIn;
@@ -31,11 +34,14 @@ Future<void> _pumpLogin(
   WidgetTester tester, {
   AuthController? controller,
 }) async {
-  tester.view.physicalSize = const Size(800, 1800);
+  tester.view.physicalSize = const Size(600, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(home: LoginView(authController: controller)),
+    DefaultAssetBundle(
+      bundle: TinyImageAssetBundle(),
+      child: MaterialApp(home: LoginView(authController: controller)),
+    ),
   );
 }
 
@@ -58,6 +64,26 @@ void main() {
     expect(find.text('Forgot password?'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Create account'), findsOneWidget);
+
+    final collageImages = tester
+        .widgetList<Image>(
+          find.descendant(
+            of: find.byType(LoginVenueCollage),
+            matching: find.byType(Image),
+          ),
+        )
+        .map((img) {
+          final provider = img.image;
+          return provider is ResizeImage
+              ? (provider.imageProvider as AssetImage).assetName
+              : (provider as AssetImage).assetName;
+        })
+        .toList();
+    expect(collageImages, [
+      'assets/images/login_venue_1.jpg',
+      'assets/images/login_venue_2.jpg',
+      'assets/images/login_venue_3.jpg',
+    ]);
   });
 
   testWidgets('State 2: empty submit shows validation errors on both fields', (

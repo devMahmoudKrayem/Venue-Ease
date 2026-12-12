@@ -8,6 +8,8 @@ import 'package:venue_ease/views/login_view.dart';
 import 'package:venue_ease/views/splash_view.dart';
 import 'package:venue_ease/views/widgets/venue_logo.dart';
 
+import 'helpers/tiny_image_asset_bundle.dart';
+
 class _StubAuthController extends AuthController {
   final UserModel? sessionUser;
   int sessionCalls = 0;
@@ -25,18 +27,21 @@ void main() {
   testWidgets(
     'SplashView shows brand mark and tagline, checks session, and routes unauthenticated users to LoginView',
     (tester) async {
-      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.physicalSize = const Size(600, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       final auth = _StubAuthController();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: SplashView(
-            authController: auth,
-            initialDelay: const Duration(milliseconds: 200),
-            minLoadingDuration: const Duration(milliseconds: 200),
+        DefaultAssetBundle(
+          bundle: TinyImageAssetBundle(),
+          child: MaterialApp(
+            home: SplashView(
+              authController: auth,
+              initialDelay: const Duration(milliseconds: 200),
+              minLoadingDuration: const Duration(milliseconds: 200),
+            ),
           ),
         ),
       );
@@ -68,7 +73,7 @@ void main() {
   testWidgets('SplashView routes authenticated customer to CustomerHomeView', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.physicalSize = const Size(600, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -83,11 +88,14 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: SplashView(
-          authController: auth,
-          initialDelay: const Duration(milliseconds: 50),
-          minLoadingDuration: const Duration(milliseconds: 50),
+      DefaultAssetBundle(
+        bundle: TinyImageAssetBundle(),
+        child: MaterialApp(
+          home: SplashView(
+            authController: auth,
+            initialDelay: const Duration(milliseconds: 50),
+            minLoadingDuration: const Duration(milliseconds: 50),
+          ),
         ),
       ),
     );
@@ -103,7 +111,7 @@ void main() {
   testWidgets('SplashView routes authenticated admin to AdminDashboardView', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.physicalSize = const Size(600, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -118,11 +126,14 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: SplashView(
-          authController: auth,
-          initialDelay: const Duration(milliseconds: 50),
-          minLoadingDuration: const Duration(milliseconds: 50),
+      DefaultAssetBundle(
+        bundle: TinyImageAssetBundle(),
+        child: MaterialApp(
+          home: SplashView(
+            authController: auth,
+            initialDelay: const Duration(milliseconds: 50),
+            minLoadingDuration: const Duration(milliseconds: 50),
+          ),
         ),
       ),
     );

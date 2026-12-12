@@ -12,6 +12,8 @@ import 'package:venue_ease/models/registration_result.dart';
 import 'package:venue_ease/models/user_model.dart';
 import 'package:venue_ease/views/register_view.dart';
 
+import 'helpers/tiny_image_asset_bundle.dart';
+
 class _EmailTakenController extends AuthController {
   @override
   Future<RegistrationResult> registerCustomer({
@@ -114,15 +116,18 @@ Future<void> _pump(
   PermissionController? permissions,
   ImagePicker? imagePicker,
 }) async {
-  tester.view.physicalSize = const Size(800, 1800);
+  tester.view.physicalSize = const Size(600, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
-      home: RegisterView(
-        authController: controller,
-        permissionController: permissions ?? const PermissionController(),
-        imagePicker: imagePicker,
+    DefaultAssetBundle(
+      bundle: TinyImageAssetBundle(),
+      child: MaterialApp(
+        home: RegisterView(
+          authController: controller,
+          permissionController: permissions ?? const PermissionController(),
+          imagePicker: imagePicker,
+        ),
       ),
     ),
   );
