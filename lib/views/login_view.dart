@@ -240,7 +240,7 @@ class _LoginViewState extends State<LoginView> {
   }) {
     final idleBorder = hasError
         ? _border(AppColors.error, 1.5)
-        : _border(const Color(0xFFC9C7BF));
+        : _border(const Color(0xFFB8B6AE));
     final focusedBorder = hasError
         ? _border(AppColors.error, 1.5)
         : _border(const Color(0xFF191A15), 1.5);
@@ -310,7 +310,7 @@ class _LoginViewState extends State<LoginView> {
                     'Sign in to browse venues, check open dates and follow your booking requests.',
                     style: AppText.body,
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   const LoginVenueCollage(),
                   const SizedBox(height: 22),
                   Opacity(
