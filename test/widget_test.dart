@@ -1,13 +1,19 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
 import 'package:venue_ease/controllers/permission_controller.dart';
+import 'package:venue_ease/models/registration_result.dart';
+import 'package:venue_ease/models/user_model.dart';
 import 'package:venue_ease/views/register_view.dart';
 
 class _EmailTakenController extends AuthController {
   @override
-  Future<bool> registerCustomer({
+  Future<RegistrationResult> registerCustomer({
     required String firstName,
     required String lastName,
     required String email,
@@ -16,6 +22,54 @@ class _EmailTakenController extends AuthController {
     String? photoUrl,
   }) async {
     throw FirebaseAuthException(code: 'email-already-in-use');
+  }
+}
+
+class _RecordingController extends AuthController {
+  String? lastProfileImagePath;
+  final String? photoUploadError;
+
+  _RecordingController({this.photoUploadError});
+
+  @override
+  Future<RegistrationResult> registerCustomer({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    String? profileImagePath,
+    String? photoUrl,
+  }) async {
+    lastProfileImagePath = profileImagePath;
+    return RegistrationResult(
+      user: UserModel(
+        uid: 'uid_1',
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        photoUrl: photoUploadError == null && profileImagePath != null
+            ? 'https://res.cloudinary.com/demo/image/upload/v1/a.jpg'
+            : null,
+      ),
+      photoUploadError: photoUploadError,
+    );
+  }
+}
+
+class _FakeImagePicker extends ImagePicker {
+  final XFile? file;
+  _FakeImagePicker(this.file);
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    return file;
   }
 }
 
@@ -49,6 +103,7 @@ Future<void> _pump(
   WidgetTester tester, {
   AuthController? controller,
   PermissionController? permissions,
+  ImagePicker? imagePicker,
 }) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
@@ -58,6 +113,7 @@ Future<void> _pump(
       home: RegisterView(
         authController: controller,
         permissionController: permissions ?? const PermissionController(),
+        imagePicker: imagePicker,
       ),
     ),
   );
@@ -207,5 +263,52 @@ void main() {
     await tester.enterText(fields.at(2), 'other@mail.com');
     await tester.pump();
     expect(find.text('This email is already registered'), findsNothing);
+  });
+
+  testWidgets('picked photo updates preview, passes path, and surfaces error', (
+    tester,
+  ) async {
+    final tempFile = File('${Directory.systemTemp.path}/widget_photo_test.jpg')
+      ..writeAsBytesSync([1, 2, 3, 4]);
+    addTearDown(() {
+      if (tempFile.existsSync()) tempFile.deleteSync();
+    });
+
+    final controller = _RecordingController(
+      photoUploadError: 'Upload preset not found',
+    );
+    final permissions = _FakePermissions(MediaPermissionResult.granted);
+    final picker = _FakeImagePicker(
+      XFile.fromData(
+        Uint8List.fromList([1, 2, 3, 4]),
+        name: 'widget_photo_test.jpg',
+        path: tempFile.path,
+      ),
+    );
+
+    await _pump(
+      tester,
+      controller: controller,
+      permissions: permissions,
+      imagePicker: picker,
+    );
+
+    await tester.tap(find.text('Add profile photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose from library'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Change photo'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Hamza');
+    await tester.enterText(fields.at(1), 'Barakat');
+    await tester.enterText(fields.at(2), 'hamza.barakat@mail.com');
+    await tester.enterText(fields.at(3), 'password1');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    expect(controller.lastProfileImagePath, tempFile.path);
+    expect(find.textContaining('Upload preset not found'), findsOneWidget);
   });
 }

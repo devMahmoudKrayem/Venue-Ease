@@ -68,7 +68,7 @@ void main() {
         }),
       );
 
-      final url = await service.uploadImage(file.path, publicId: 'uid1');
+      final url = await service.uploadImage(file.path);
 
       expect(url, 'https://x/y.jpg');
       expect(
@@ -78,7 +78,11 @@ void main() {
       final fields = (captured as http.MultipartRequest).fields;
       expect(fields['upload_preset'], 'preset');
       expect(fields['folder'], 'venue_ease/profile_photos');
-      expect(fields['public_id'], 'uid1');
+      expect(fields.keys, unorderedEquals(['upload_preset', 'folder']));
+      final files = (captured as http.MultipartRequest).files;
+      expect(files.single.field, 'file');
+      expect(files.single.filename, 'venue_ease_test.jpg');
+      expect(files.single.length, 3);
       expect(fields.containsKey('api_secret'), isFalse);
     });
 
@@ -111,6 +115,47 @@ void main() {
       expect(
         service.uploadImage(file.path),
         throwsA(isA<CloudinaryUploadException>()),
+      );
+    });
+
+    test('throws when image file does not exist', () {
+      final service = CloudinaryService(
+        cloudName: 'demo',
+        uploadPreset: 'preset',
+      );
+      expect(
+        service.uploadImage('${Directory.systemTemp.path}/missing_photo.jpg'),
+        throwsA(
+          isA<CloudinaryUploadException>().having(
+            (e) => e.message,
+            'message',
+            contains('not found'),
+          ),
+        ),
+      );
+    });
+
+    test('throws when image file is empty', () {
+      final emptyFile = File(
+        '${Directory.systemTemp.path}/venue_ease_empty.jpg',
+      )..writeAsBytesSync([]);
+      addTearDown(() {
+        if (emptyFile.existsSync()) emptyFile.deleteSync();
+      });
+
+      final service = CloudinaryService(
+        cloudName: 'demo',
+        uploadPreset: 'preset',
+      );
+      expect(
+        service.uploadImage(emptyFile.path),
+        throwsA(
+          isA<CloudinaryUploadException>().having(
+            (e) => e.message,
+            'message',
+            contains('empty'),
+          ),
+        ),
       );
     });
   });
