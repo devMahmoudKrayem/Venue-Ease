@@ -1,72 +1,71 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-/// Three tilted rounded venue showcase cards for the LoginView hero section.
+/// Compact centered 3-photo venue showcase collage matching Figma node 4:3.
 class LoginVenueCollage extends StatelessWidget {
   const LoginVenueCollage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return const SizedBox(
       height: 112,
-      child: Row(
-        children: [
-          Expanded(
-            child: _TiltedVenueCard(
-              angleDegrees: 4.5,
-              alignment: Alignment.centerLeft,
-              fallbackColors: const [Color(0xFF2B2C24), Color(0xFF6B6F5C)],
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TiltedVenueCard(
+              assetPath: 'assets/images/login_venue_1.jpg',
+              angleRadians: 0.085,
+              yOffset: 6,
+              fallbackColors: [Color(0xFF6B6556), Color(0xFFACA593)],
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Transform.translate(
-              offset: const Offset(0, -6),
-              child: _TiltedVenueCard(
-                angleDegrees: -2.0,
-                alignment: Alignment.center,
-                fallbackColors: const [Color(0xFF3E4034), Color(0xFF8A8D78)],
-              ),
+            SizedBox(width: 14),
+            _TiltedVenueCard(
+              assetPath: 'assets/images/login_venue_2.jpg',
+              angleRadians: -0.035,
+              yOffset: -4,
+              fallbackColors: [Color(0xFF8C5B32), Color(0xFFD9A35F)],
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _TiltedVenueCard(
-              angleDegrees: -5.0,
-              alignment: Alignment.centerRight,
-              fallbackColors: const [Color(0xFF24261E), Color(0xFF5D614F)],
+            SizedBox(width: 14),
+            _TiltedVenueCard(
+              assetPath: 'assets/images/login_venue_3.jpg',
+              angleRadians: -0.085,
+              yOffset: 6,
+              fallbackColors: [Color(0xFF473A2B), Color(0xFF8E7B64)],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _TiltedVenueCard extends StatelessWidget {
-  final double angleDegrees;
-  final Alignment alignment;
+  final String assetPath;
+  final double angleRadians;
+  final double yOffset;
   final List<Color> fallbackColors;
 
   const _TiltedVenueCard({
-    required this.angleDegrees,
-    required this.alignment,
+    required this.assetPath,
+    required this.angleRadians,
+    required this.yOffset,
     required this.fallbackColors,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: angleDegrees * math.pi / 180,
-      child: AspectRatio(
-        aspectRatio: 1,
+    return Transform.translate(
+      offset: Offset(0, yOffset),
+      child: Transform.rotate(
+        angle: angleRadians,
         child: Container(
+          width: 88,
+          height: 96,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
+                color: Colors.black.withValues(alpha: 0.09),
                 blurRadius: 12,
                 offset: const Offset(0, 6),
               ),
@@ -75,10 +74,11 @@ class _TiltedVenueCard extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Image.asset(
-              'assets/images/register_banner.png',
+              assetPath,
+              width: 88,
+              height: 96,
               fit: BoxFit.cover,
-              alignment: alignment,
-              cacheWidth: 400,
+              cacheWidth: 264,
               errorBuilder: (_, _, _) => DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

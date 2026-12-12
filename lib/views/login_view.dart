@@ -240,16 +240,16 @@ class _LoginViewState extends State<LoginView> {
   }) {
     final idleBorder = hasError
         ? _border(AppColors.error, 1.5)
-        : _border(AppColors.border);
+        : _border(const Color(0xFFC9C7BF));
     final focusedBorder = hasError
         ? _border(AppColors.error, 1.5)
-        : _border(AppColors.ink, 1.5);
+        : _border(const Color(0xFF191A15), 1.5);
 
     return InputDecoration(
       hintText: hint,
       hintStyle: AppText.fieldHint,
       filled: true,
-      fillColor: AppColors.inputFill,
+      fillColor: Colors.white,
       isDense: true,
       suffixIcon: suffix,
       suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -268,250 +268,209 @@ class _LoginViewState extends State<LoginView> {
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       body: SafeArea(
-        bottom: false,
         child: Stack(
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+            SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Left-aligned brand header (no back button).
+                  Row(
+                    children: [
+                      const VenueLogoMark(),
+                      const SizedBox(width: 10),
+                      Text('VenueEase', style: AppText.wordmark),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  // 3-line Hero Headline with inline lime pill.
+                  Text('Every event', style: AppText.loginHero),
+                  const SizedBox(height: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 92,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD2EE43),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text('deserves', style: AppText.loginHero),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text('the right room.', style: AppText.loginHero),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Sign in to browse venues, check open dates and follow your booking requests.',
+                    style: AppText.body,
+                  ),
+                  const SizedBox(height: 22),
+                  const LoginVenueCollage(),
+                  const SizedBox(height: 22),
+                  Opacity(
+                    opacity: _isLoading ? 0.55 : 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Email', style: AppText.fieldLabel),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _emailController,
+                          enabled: !_isLoading,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          style: AppText.fieldValue,
+                          cursorColor: AppColors.ink,
+                          decoration: _inputDecoration(
+                            'name@example.com',
+                            hasError: _emailError != null,
+                          ),
+                          onChanged: (_) {
+                            if (_emailError != null ||
+                                _wrongCredentialsError != null) {
+                              setState(() {
+                                _emailError = null;
+                                _wrongCredentialsError = null;
+                              });
+                            }
+                          },
+                        ),
+                        if (_emailError != null) ...[
+                          const SizedBox(height: 6),
+                          Text(_emailError!, style: AppText.error),
+                        ],
+                        const SizedBox(height: 16),
+                        Text('Password', style: AppText.fieldLabel),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _passwordController,
+                          enabled: !_isLoading,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_isLoading) _handleSignIn();
+                          },
+                          style: AppText.fieldValue,
+                          cursorColor: AppColors.ink,
+                          decoration: _inputDecoration(
+                            'Your password',
+                            hasError: passwordSubError != null,
+                            suffix: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: _isLoading
+                                  ? null
+                                  : () => setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 20,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                          onChanged: (_) {
+                            if (_passwordError != null ||
+                                _wrongCredentialsError != null) {
+                              setState(() {
+                                _passwordError = null;
+                                _wrongCredentialsError = null;
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Left-aligned brand header (no back button).
-                            Row(
-                              children: [
-                                const VenueLogoMark(),
-                                const SizedBox(width: 10),
-                                Text('VenueEase', style: AppText.wordmark),
-                              ],
+                            Expanded(
+                              child: passwordSubError != null
+                                  ? Text(passwordSubError, style: AppText.error)
+                                  : const SizedBox.shrink(),
                             ),
-                            const SizedBox(height: 18),
-                            // 3-line Hero Headline with inline lime pill.
-                            Text('Every event', style: AppText.loginHero),
-                            const SizedBox(height: 2),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 82,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.lime,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              onTap: _isLoading
+                                  ? null
+                                  : _openForgotPasswordSheet,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
                                 ),
-                                const SizedBox(width: 10),
-                                Text('deserves', style: AppText.loginHero),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text('the right room.', style: AppText.loginHero),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Sign in to browse venues, check open dates and follow your booking requests.',
-                              style: AppText.body,
-                            ),
-                            const SizedBox(height: 20),
-                            const LoginVenueCollage(),
-                            const SizedBox(height: 20),
-                            Opacity(
-                              opacity: _isLoading ? 0.55 : 1,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Email', style: AppText.fieldLabel),
-                                  const SizedBox(height: 8),
-                                  TextField(
-                                    controller: _emailController,
-                                    enabled: !_isLoading,
-                                    keyboardType: TextInputType.emailAddress,
-                                    textInputAction: TextInputAction.next,
-                                    style: AppText.fieldValue,
-                                    cursorColor: AppColors.ink,
-                                    decoration: _inputDecoration(
-                                      'name@example.com',
-                                      hasError: _emailError != null,
-                                    ),
-                                    onChanged: (_) {
-                                      if (_emailError != null ||
-                                          _wrongCredentialsError != null) {
-                                        setState(() {
-                                          _emailError = null;
-                                          _wrongCredentialsError = null;
-                                        });
-                                      }
-                                    },
-                                  ),
-                                  if (_emailError != null) ...[
-                                    const SizedBox(height: 6),
-                                    Text(_emailError!, style: AppText.error),
-                                  ],
-                                  const SizedBox(height: 14),
-                                  Text('Password', style: AppText.fieldLabel),
-                                  const SizedBox(height: 8),
-                                  TextField(
-                                    controller: _passwordController,
-                                    enabled: !_isLoading,
-                                    obscureText: _obscurePassword,
-                                    textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) {
-                                      if (!_isLoading) _handleSignIn();
-                                    },
-                                    style: AppText.fieldValue,
-                                    cursorColor: AppColors.ink,
-                                    decoration: _inputDecoration(
-                                      'Your password',
-                                      hasError: passwordSubError != null,
-                                      suffix: IconButton(
-                                        tooltip: _obscurePassword
-                                            ? 'Show password'
-                                            : 'Hide password',
-                                        onPressed: _isLoading
-                                            ? null
-                                            : () => setState(
-                                                () => _obscurePassword =
-                                                    !_obscurePassword,
-                                              ),
-                                        icon: Icon(
-                                          _obscurePassword
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                          size: 20,
-                                          color: AppColors.muted,
-                                        ),
-                                      ),
-                                    ),
-                                    onChanged: (_) {
-                                      if (_passwordError != null ||
-                                          _wrongCredentialsError != null) {
-                                        setState(() {
-                                          _passwordError = null;
-                                          _wrongCredentialsError = null;
-                                        });
-                                      }
-                                    },
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Expanded(
-                                        child: passwordSubError != null
-                                            ? Text(
-                                                passwordSubError,
-                                                style: AppText.error,
-                                              )
-                                            : const SizedBox.shrink(),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      InkWell(
-                                        onTap: _isLoading
-                                            ? null
-                                            : _openForgotPasswordSheet,
-                                        borderRadius: BorderRadius.circular(6),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          child: Text(
-                                            'Forgot password?',
-                                            style: AppText.link,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Spacer(),
-                            const SizedBox(height: 20),
-                            SizedBox(
-                              height: 56,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.button,
-                                  foregroundColor: Colors.white,
-                                  disabledBackgroundColor: AppColors.button,
-                                  disabledForegroundColor: Colors.white,
-                                  shape: const StadiumBorder(),
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 28,
-                                  ),
+                                child: Text(
+                                  'Forgot password?',
+                                  style: AppText.link,
                                 ),
-                                onPressed: _isLoading ? null : _handleSignIn,
-                                child: _isLoading
-                                    ? Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const SizedBox(
-                                            width: 18,
-                                            height: 18,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2.2,
-                                              color: AppColors.lime,
-                                              backgroundColor: Color(
-                                                0x40FFFFFF,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Text(
-                                            'Signing in',
-                                            style: AppText.button,
-                                          ),
-                                        ],
-                                      )
-                                    : Text('Sign in', style: AppText.button),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              height: 44,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'New to VenueEase?',
-                                    style: AppText.caption,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  InkWell(
-                                    onTap: _isLoading
-                                        ? null
-                                        : _openCreateAccount,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      child: Text(
-                                        'Create account',
-                                        style: AppText.link,
-                                      ),
-                                    ),
-                                  ),
-                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                );
-              },
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.button,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: AppColors.button,
+                        disabledForegroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                      ),
+                      onPressed: _isLoading ? null : _handleSignIn,
+                      child: _isLoading
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: AppColors.lime,
+                                    backgroundColor: Color(0x40FFFFFF),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text('Signing in', style: AppText.button),
+                              ],
+                            )
+                          : Text('Sign in', style: AppText.button),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('New to VenueEase?', style: AppText.caption),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: _isLoading ? null : _openCreateAccount,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text('Create account', style: AppText.link),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             if (_showNetworkError)
               Positioned(

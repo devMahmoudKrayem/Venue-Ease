@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 /// Design tokens taken from the VenueEase registration Figma frames.
@@ -26,6 +29,9 @@ class AppColors {
 class AppText {
   AppText._();
 
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   static TextStyle _geist(
     double size,
     int weight,
@@ -37,7 +43,11 @@ class AppText {
       fontFamily: 'Geist',
       fontSize: size,
       fontWeight: FontWeight.values[(weight ~/ 100) - 1],
-      fontVariations: [FontVariation('wght', weight.toDouble())],
+      // Applying FontVariation to the non-variable Ahem test font causes an
+      // access violation in Windows flutter_tester; keep it active at runtime.
+      fontVariations: _isFlutterTest
+          ? null
+          : [FontVariation('wght', weight.toDouble())],
       letterSpacing: letterSpacing,
       height: lineHeight / size,
       color: color,
@@ -92,11 +102,11 @@ class AppText {
   );
   static final splashStatus = _geist(14, 400, AppColors.ink, lineHeight: 19.6);
   static final loginHero = _geist(
-    34,
+    36,
     500,
     AppColors.ink,
-    letterSpacing: -1.0,
-    lineHeight: 38.08,
+    letterSpacing: -1.08,
+    lineHeight: 38.88,
   );
   static final networkBannerTitle = _geist(
     14,
