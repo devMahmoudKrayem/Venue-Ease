@@ -52,12 +52,23 @@ class AuthController {
   }
 
   static const int maxProfileImageBytes = 5 * 1024 * 1024;
-  static const _allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
+  static const _allowedExtensions = [
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.heic',
+    '.heif',
+  ];
 
   /// Returns an error message if the picked image is not acceptable.
+  ///
+  /// Allows extensionless cached filenames from Android Photo Picker while
+  /// rejecting unsupported extensions and files over 5 MB.
   String? validateProfileImage(String path, int sizeInBytes) {
-    final lower = path.toLowerCase();
-    if (!_allowedExtensions.any(lower.endsWith)) {
+    final filename = path.trim().split(RegExp(r'[\\/]')).last.toLowerCase();
+    final hasExtension = filename.contains('.');
+    if (hasExtension && !_allowedExtensions.any(filename.endsWith)) {
       return 'Please choose a JPG, PNG or WEBP image';
     }
     if (sizeInBytes > maxProfileImageBytes) {
@@ -66,12 +77,12 @@ class AuthController {
     return null;
   }
 
-  /// Creates the Auth user and Firestore profile.
+  /// Creates the Auth user, uploads the profile photo (if provided), and writes
+  /// the Firestore profile document.
   ///
-  /// If [profileImagePath] is given, the image is uploaded to Cloudinary
-  /// (unsigned preset) and the returned `secure_url` is saved as `photoUrl` in
-  /// Firestore and on the Auth profile. A failed upload never leaves an
-  /// orphaned Auth user: the Firestore document is still written with
+  /// Strictly awaits the Cloudinary upload before writing `users/{uid}` so
+  /// `photoUrl` contains the HTTPS `secure_url`. A failed upload never leaves
+  /// an orphaned Auth user: the Firestore document is still written with
   /// `photoUrl: null` and the reason is returned in
   /// [RegistrationResult.photoUploadError].
   Future<RegistrationResult> registerCustomer({
@@ -80,6 +91,8 @@ class AuthController {
     required String email,
     required String password,
     String? profileImagePath,
+    Uint8List? profileImageBytes,
+    String? profileImageFilename,
     String? photoUrl,
   }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
@@ -89,13 +102,31 @@ class AuthController {
     final user = credential.user!;
     final uid = user.uid;
 
-    String? resolvedPhotoUrl = photoUrl;
+    String? resolvedPhotoUrl = _sanitizeHttpsUrl(photoUrl);
     String? photoUploadError;
-    if (profileImagePath != null && profileImagePath.trim().isNotEmpty) {
+    final hasBytes = profileImageBytes != null && profileImageBytes.isNotEmpty;
+    final hasPath =
+        profileImagePath != null && profileImagePath.trim().isNotEmpty;
+
+    if (hasBytes || hasPath) {
       try {
-        resolvedPhotoUrl = await _cloudinary.uploadImage(profileImagePath);
-      } catch (e) {
-        debugPrint('Cloudinary upload failed: $e');
+        final uploadedUrl = hasBytes
+            ? await _cloudinary.uploadImageBytes(
+                profileImageBytes,
+                filename:
+                    profileImageFilename ??
+                    profileImagePath ??
+                    'profile_photo.jpg',
+              )
+            : await _cloudinary.uploadImage(profileImagePath!);
+        resolvedPhotoUrl = _sanitizeHttpsUrl(uploadedUrl);
+        if (resolvedPhotoUrl == null) {
+          throw const CloudinaryUploadException(
+            'Cloudinary returned an invalid HTTPS URL.',
+          );
+        }
+      } catch (e, stackTrace) {
+        debugPrint('Cloudinary upload failed: $e\n$stackTrace');
         photoUploadError = e is CloudinaryUploadException
             ? e.message
             : e.toString();
@@ -119,13 +150,20 @@ class AuthController {
       if (resolvedPhotoUrl != null) {
         await user.updatePhotoURL(resolvedPhotoUrl);
       }
-    } catch (e) {
-      debugPrint('Auth profile update failed: $e');
+    } catch (e, stackTrace) {
+      debugPrint('Auth profile update failed: $e\n$stackTrace');
     }
 
     return RegistrationResult(
       user: newUser,
       photoUploadError: photoUploadError,
     );
+  }
+
+  String? _sanitizeHttpsUrl(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || !trimmed.startsWith('https://')) return null;
+    return trimmed;
   }
 }
