@@ -2,11 +2,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
+import 'package:venue_ease/controllers/permission_controller.dart';
 import 'package:venue_ease/views/register_view.dart';
 
 class _EmailTakenController extends AuthController {
   @override
-  Future<void> registerCustomer({
+  Future<bool> registerCustomer({
     required String firstName,
     required String lastName,
     required String email,
@@ -18,12 +19,47 @@ class _EmailTakenController extends AuthController {
   }
 }
 
-Future<void> _pump(WidgetTester tester, {AuthController? controller}) async {
+class _FakePermissions implements PermissionController {
+  final MediaPermissionResult result;
+  int calls = 0;
+  int settingsOpened = 0;
+
+  _FakePermissions(this.result);
+
+  @override
+  Future<MediaPermissionResult> requestGalleryPermission() async {
+    calls++;
+    return result;
+  }
+
+  @override
+  Future<MediaPermissionResult> requestCameraPermission() async {
+    calls++;
+    return result;
+  }
+
+  @override
+  Future<bool> openDeviceSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
+Future<void> _pump(
+  WidgetTester tester, {
+  AuthController? controller,
+  PermissionController? permissions,
+}) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(home: RegisterView(authController: controller)),
+    MaterialApp(
+      home: RegisterView(
+        authController: controller,
+        permissionController: permissions ?? const PermissionController(),
+      ),
+    ),
   );
 }
 
@@ -110,6 +146,47 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Profile photo'), findsNothing);
+  });
+
+  testWidgets('no permission is requested on screen entry', (tester) async {
+    final permissions = _FakePermissions(MediaPermissionResult.granted);
+    await _pump(tester, permissions: permissions);
+    await tester.tap(find.text('Add profile photo'));
+    await tester.pumpAndSettle();
+    expect(permissions.calls, 0);
+  });
+
+  testWidgets('denied gallery permission shows explanatory snackbar', (
+    tester,
+  ) async {
+    final permissions = _FakePermissions(MediaPermissionResult.denied);
+    await _pump(tester, permissions: permissions);
+
+    await tester.tap(find.text('Add profile photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose from library'));
+    await tester.pumpAndSettle();
+
+    expect(permissions.calls, 1);
+    expect(find.textContaining('Gallery access is needed'), findsOneWidget);
+    expect(find.text('Open Settings'), findsNothing);
+  });
+
+  testWidgets('permanently denied camera offers Open Settings', (tester) async {
+    final permissions = _FakePermissions(
+      MediaPermissionResult.permanentlyDenied,
+    );
+    await _pump(tester, permissions: permissions);
+
+    await tester.tap(find.text('Add profile photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open Settings'), findsOneWidget);
+    await tester.tap(find.text('Open Settings'));
+    await tester.pump();
+    expect(permissions.settingsOpened, 1);
   });
 
   testWidgets('email-already-in-use shows inline error and clears on edit', (
