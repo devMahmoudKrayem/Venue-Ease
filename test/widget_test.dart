@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -276,8 +277,11 @@ void main() {
   testWidgets('picked photo updates preview, passes path, and surfaces error', (
     tester,
   ) async {
-    final tempFile = File('${Directory.systemTemp.path}/widget_photo_test.jpg')
-      ..writeAsBytesSync([1, 2, 3, 4]);
+    final validPng = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    );
+    final tempFile = File('${Directory.systemTemp.path}/widget_photo_test.png')
+      ..writeAsBytesSync(validPng);
     addTearDown(() {
       if (tempFile.existsSync()) tempFile.deleteSync();
     });
@@ -288,8 +292,8 @@ void main() {
     final permissions = _FakePermissions(MediaPermissionResult.granted);
     final picker = _FakeImagePicker(
       XFile.fromData(
-        Uint8List.fromList([1, 2, 3, 4]),
-        name: 'widget_photo_test.jpg',
+        validPng,
+        name: 'widget_photo_test.png',
         path: tempFile.path,
       ),
     );
@@ -317,8 +321,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.lastProfileImagePath, tempFile.path);
-    expect(controller.lastProfileImageBytes, Uint8List.fromList([1, 2, 3, 4]));
-    expect(controller.lastProfileImageFilename, 'widget_photo_test.jpg');
+    expect(controller.lastProfileImageBytes, validPng);
+    expect(controller.lastProfileImageFilename, 'widget_photo_test.png');
     expect(find.textContaining('Upload preset not found'), findsOneWidget);
   });
 }
