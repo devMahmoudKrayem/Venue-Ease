@@ -91,4 +91,17 @@ class AppText {
     lineHeight: 32,
   );
   static final splashStatus = _geist(14, 400, AppColors.ink, lineHeight: 19.6);
+  static final loginHero = _geist(
+    34,
+    500,
+    AppColors.ink,
+    letterSpacing: -1.0,
+    lineHeight: 38.08,
+  );
+  static final networkBannerTitle = _geist(
+    14,
+    600,
+    AppColors.ink,
+    lineHeight: 18.2,
+  );
 }
