@@ -160,6 +160,27 @@ class AuthController {
     );
   }
 
+  /// Checks whether a Firebase user is currently signed in and loads their
+  /// Firestore profile from `users/{uid}`.
+  ///
+  /// Returns `null` when unauthenticated, offline, or when Firebase is not
+  /// initialized (e.g., during widget tests) so startup never stalls.
+  Future<UserModel?> checkCurrentSession() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return null;
+
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      if (!doc.exists) return null;
+      final data = doc.data();
+      if (data == null) return null;
+      return UserModel.fromMap(data);
+    } catch (e, stackTrace) {
+      debugPrint('Session check skipped/failed: $e\n$stackTrace');
+      return null;
+    }
+  }
+
   String? _sanitizeHttpsUrl(String? value) {
     if (value == null) return null;
     final trimmed = value.trim();
