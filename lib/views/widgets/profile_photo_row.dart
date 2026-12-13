@@ -35,8 +35,8 @@ class ProfilePhotoRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        height: 84,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 84),
         child: Row(
           children: [
             _Avatar(

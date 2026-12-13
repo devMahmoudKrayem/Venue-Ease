@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../controllers/auth_controller.dart';
 import '../models/user_model.dart';
-import 'register_view.dart';
+import 'admin_dashboard_view.dart';
+import 'customer_home_view.dart';
+import 'login_view.dart';
 import 'widgets/app_colors.dart';
 import 'widgets/venue_logo.dart';
 
@@ -14,7 +16,7 @@ import 'widgets/venue_logo.dart';
 /// Displays the VenueEase mark and tagline for [initialDelay], then fades the
 /// bottom status area into a loading indicator while checking the current
 /// Firebase session (for at least [minLoadingDuration]) before transitioning
-/// cleanly to [RegisterView].
+/// cleanly to [LoginView], [CustomerHomeView], or [AdminDashboardView].
 class SplashView extends StatefulWidget {
   final AuthController? authController;
   final Duration initialDelay;
@@ -77,13 +79,20 @@ class _SplashViewState extends State<SplashView> {
   }
 
   void _navigateNext(UserModel? user) {
-    // US-02 routing hook: once LoginView and role home screens are merged,
-    // route authenticated users based on `user.role` ('admin' vs 'customer').
-    final Widget destination = switch (user?.role) {
-      'admin' => const RegisterView(),
-      'customer' => const RegisterView(),
-      _ => const RegisterView(),
-    };
+    final Widget destination;
+    if (user != null && user.role == 'admin') {
+      destination = AdminDashboardView(
+        user: user,
+        authController: _authController,
+      );
+    } else if (user != null) {
+      destination = CustomerHomeView(
+        user: user,
+        authController: _authController,
+      );
+    } else {
+      destination = LoginView(authController: _authController);
+    }
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(

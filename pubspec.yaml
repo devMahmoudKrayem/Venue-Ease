@@ -66,6 +66,10 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/register_banner.png
+    - assets/images/login_venue_1.jpg
+    - assets/images/login_venue_2.jpg
+    - assets/images/login_venue_3.jpg
 
   fonts:
     - family: Geist

@@ -2,36 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venue_ease/controllers/auth_controller.dart';
 import 'package:venue_ease/models/user_model.dart';
-import 'package:venue_ease/views/register_view.dart';
+import 'package:venue_ease/views/admin_dashboard_view.dart';
+import 'package:venue_ease/views/customer_home_view.dart';
+import 'package:venue_ease/views/login_view.dart';
 import 'package:venue_ease/views/splash_view.dart';
 import 'package:venue_ease/views/widgets/venue_logo.dart';
 
+import 'helpers/tiny_image_asset_bundle.dart';
+
 class _StubAuthController extends AuthController {
+  final UserModel? sessionUser;
   int sessionCalls = 0;
+
+  _StubAuthController({this.sessionUser});
 
   @override
   Future<UserModel?> checkCurrentSession() async {
     sessionCalls++;
-    return null;
+    return sessionUser;
   }
 }
 
 void main() {
   testWidgets(
-    'SplashView shows brand mark and tagline, transitions to checking session, and navigates to RegisterView',
+    'SplashView shows brand mark and tagline, checks session, and routes unauthenticated users to LoginView',
     (tester) async {
-      tester.view.physicalSize = const Size(800, 1800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      configureTestViewport(tester);
 
       final auth = _StubAuthController();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: SplashView(
-            authController: auth,
-            initialDelay: const Duration(milliseconds: 200),
-            minLoadingDuration: const Duration(milliseconds: 200),
+        DefaultAssetBundle(
+          bundle: TinyImageAssetBundle.instance,
+          child: MaterialApp(
+            home: SplashView(
+              authController: auth,
+              initialDelay: const Duration(milliseconds: 200),
+              minLoadingDuration: const Duration(milliseconds: 200),
+            ),
           ),
         ),
       );
@@ -43,7 +51,7 @@ void main() {
       expect(find.text('Checking your session'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
-      // Advance into Phase 2: Checking session
+      // Phase 2: Checking session
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -55,8 +63,81 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
 
-      expect(find.byType(RegisterView), findsOneWidget);
+      expect(find.byType(LoginView), findsOneWidget);
       expect(find.byType(SplashView), findsNothing);
     },
   );
+
+  testWidgets('SplashView routes authenticated user to CustomerHomeView', (
+    tester,
+  ) async {
+    configureTestViewport(tester);
+
+    final auth = _StubAuthController(
+      sessionUser: UserModel(
+        uid: 'c1',
+        firstName: 'Hamza',
+        lastName: 'Barakat',
+        email: 'hamza@venueease.com',
+        role: 'user',
+      ),
+    );
+
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: TinyImageAssetBundle.instance,
+        child: MaterialApp(
+          home: SplashView(
+            authController: auth,
+            initialDelay: const Duration(milliseconds: 50),
+            minLoadingDuration: const Duration(milliseconds: 50),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CustomerHomeView), findsOneWidget);
+    expect(find.text('Customer Home'), findsOneWidget);
+    expect(find.text('user'), findsOneWidget);
+  });
+
+  testWidgets('SplashView routes authenticated admin to AdminDashboardView', (
+    tester,
+  ) async {
+    configureTestViewport(tester);
+
+    final auth = _StubAuthController(
+      sessionUser: UserModel(
+        uid: 'a1',
+        firstName: 'Noor',
+        lastName: 'Admin',
+        email: 'admin@venueease.com',
+        role: 'admin',
+      ),
+    );
+
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: TinyImageAssetBundle.instance,
+        child: MaterialApp(
+          home: SplashView(
+            authController: auth,
+            initialDelay: const Duration(milliseconds: 50),
+            minLoadingDuration: const Duration(milliseconds: 50),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AdminDashboardView), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
+  });
 }
