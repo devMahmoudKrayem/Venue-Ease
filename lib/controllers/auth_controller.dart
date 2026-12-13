@@ -159,7 +159,7 @@ class AuthController {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
-      role: 'customer',
+      role: 'user',
       photoUrl: resolvedPhotoUrl,
     );
 
@@ -203,7 +203,7 @@ class AuthController {
   }
 
   /// Signs in with email and password, then fetches `users/{uid}` from
-  /// Firestore to resolve the user's role (`customer` vs `admin`).
+  /// Firestore to resolve the user's role (`user` vs `admin`).
   ///
   /// Throws [AuthFailure] with normalized error codes (`invalid-credentials`,
   /// `network-error`, `too-many-requests`, etc.).
@@ -257,7 +257,7 @@ class AuthController {
       firstName: firstName,
       lastName: lastName,
       email: user.email ?? trimmedEmail,
-      role: 'customer',
+      role: 'user',
       photoUrl: user.photoURL,
     );
   }

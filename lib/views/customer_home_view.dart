@@ -89,7 +89,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
                         children: [
                           Text(
                             widget.user.fullName.isEmpty
-                                ? 'Customer'
+                                ? 'User'
                                 : widget.user.fullName,
                             style: AppText.rowTitle,
                           ),

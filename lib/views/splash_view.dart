@@ -16,7 +16,7 @@ import 'widgets/venue_logo.dart';
 /// Displays the VenueEase mark and tagline for [initialDelay], then fades the
 /// bottom status area into a loading indicator while checking the current
 /// Firebase session (for at least [minLoadingDuration]) before transitioning
-/// cleanly to [RegisterView].
+/// cleanly to [LoginView], [CustomerHomeView], or [AdminDashboardView].
 class SplashView extends StatefulWidget {
   final AuthController? authController;
   final Duration initialDelay;

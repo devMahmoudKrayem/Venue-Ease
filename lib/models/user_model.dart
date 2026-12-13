@@ -13,7 +13,7 @@ class UserModel {
     required this.firstName,
     required this.lastName,
     required this.email,
-    this.role = 'customer',
+    this.role = 'user',
     this.photoUrl,
   });
 
@@ -38,7 +38,7 @@ class UserModel {
       firstName: map['firstName'] ?? '',
       lastName: map['lastName'] ?? '',
       email: map['email'] ?? '',
-      role: map['role'] ?? 'customer',
+      role: map['role'] ?? 'user',
       photoUrl: map['photoUrl'] as String?,
     );
   }
