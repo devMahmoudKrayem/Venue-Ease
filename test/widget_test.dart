@@ -116,12 +116,10 @@ Future<void> _pump(
   PermissionController? permissions,
   ImagePicker? imagePicker,
 }) async {
-  tester.view.physicalSize = const Size(600, 1200);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  configureTestViewport(tester);
   await tester.pumpWidget(
     DefaultAssetBundle(
-      bundle: TinyImageAssetBundle(),
+      bundle: TinyImageAssetBundle.instance,
       child: MaterialApp(
         home: RegisterView(
           authController: controller,
@@ -329,5 +327,6 @@ void main() {
     expect(controller.lastProfileImageBytes, validPng);
     expect(controller.lastProfileImageFilename, 'widget_photo_test.png');
     expect(find.textContaining('Upload preset not found'), findsOneWidget);
+    expect(find.text('user'), findsOneWidget);
   });
 }

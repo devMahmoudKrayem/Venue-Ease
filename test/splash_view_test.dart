@@ -27,15 +27,13 @@ void main() {
   testWidgets(
     'SplashView shows brand mark and tagline, checks session, and routes unauthenticated users to LoginView',
     (tester) async {
-      tester.view.physicalSize = const Size(600, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      configureTestViewport(tester);
 
       final auth = _StubAuthController();
 
       await tester.pumpWidget(
         DefaultAssetBundle(
-          bundle: TinyImageAssetBundle(),
+          bundle: TinyImageAssetBundle.instance,
           child: MaterialApp(
             home: SplashView(
               authController: auth,
@@ -70,12 +68,10 @@ void main() {
     },
   );
 
-  testWidgets('SplashView routes authenticated customer to CustomerHomeView', (
+  testWidgets('SplashView routes authenticated user to CustomerHomeView', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(600, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    configureTestViewport(tester);
 
     final auth = _StubAuthController(
       sessionUser: UserModel(
@@ -83,13 +79,13 @@ void main() {
         firstName: 'Hamza',
         lastName: 'Barakat',
         email: 'hamza@venueease.com',
-        role: 'customer',
+        role: 'user',
       ),
     );
 
     await tester.pumpWidget(
       DefaultAssetBundle(
-        bundle: TinyImageAssetBundle(),
+        bundle: TinyImageAssetBundle.instance,
         child: MaterialApp(
           home: SplashView(
             authController: auth,
@@ -106,14 +102,13 @@ void main() {
 
     expect(find.byType(CustomerHomeView), findsOneWidget);
     expect(find.text('Customer Home'), findsOneWidget);
+    expect(find.text('user'), findsOneWidget);
   });
 
   testWidgets('SplashView routes authenticated admin to AdminDashboardView', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(600, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    configureTestViewport(tester);
 
     final auth = _StubAuthController(
       sessionUser: UserModel(
@@ -127,7 +122,7 @@ void main() {
 
     await tester.pumpWidget(
       DefaultAssetBundle(
-        bundle: TinyImageAssetBundle(),
+        bundle: TinyImageAssetBundle.instance,
         child: MaterialApp(
           home: SplashView(
             authController: auth,

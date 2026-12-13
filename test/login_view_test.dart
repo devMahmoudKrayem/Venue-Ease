@@ -34,12 +34,10 @@ Future<void> _pumpLogin(
   WidgetTester tester, {
   AuthController? controller,
 }) async {
-  tester.view.physicalSize = const Size(600, 1200);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  configureTestViewport(tester);
   await tester.pumpWidget(
     DefaultAssetBundle(
-      bundle: TinyImageAssetBundle(),
+      bundle: TinyImageAssetBundle.instance,
       child: MaterialApp(home: LoginView(authController: controller)),
     ),
   );
@@ -184,7 +182,7 @@ void main() {
   });
 
   testWidgets(
-    'routes customer to CustomerHomeView and Sign out returns to LoginView',
+    'routes user role to CustomerHomeView and Sign out returns to LoginView',
     (tester) async {
       final controller = _StubLoginController(
         onSignIn: (_, _) async => UserModel(
@@ -192,7 +190,7 @@ void main() {
           firstName: 'Hamza',
           lastName: 'Barakat',
           email: 'hamza@venueease.com',
-          role: 'customer',
+          role: 'user',
         ),
       );
       await _pumpLogin(tester, controller: controller);
@@ -206,6 +204,7 @@ void main() {
       expect(find.byType(CustomerHomeView), findsOneWidget);
       expect(find.text('Customer Home'), findsOneWidget);
       expect(find.text('Hamza Barakat'), findsOneWidget);
+      expect(find.text('user'), findsOneWidget);
 
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
@@ -238,6 +237,7 @@ void main() {
       expect(find.byType(AdminDashboardView), findsOneWidget);
       expect(find.text('Admin Dashboard'), findsOneWidget);
       expect(find.text('Noor Admin'), findsOneWidget);
+      expect(find.text('admin'), findsOneWidget);
 
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();

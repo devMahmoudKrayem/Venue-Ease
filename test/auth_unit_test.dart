@@ -210,7 +210,7 @@ void main() {
         'firstName': 'Anas',
         'lastName': 'Alhelou',
         'email': 'anas@venueease.com',
-        'role': 'customer',
+        'role': 'user',
         'photoUrl': 'https://example.com/a.png',
       });
 
@@ -219,7 +219,7 @@ void main() {
       expect(user.lastName, 'Alhelou');
       expect(user.fullName, 'Anas Alhelou');
       expect(user.email, 'anas@venueease.com');
-      expect(user.role, 'customer');
+      expect(user.role, 'user');
       expect(user.photoUrl, 'https://example.com/a.png');
     });
 
@@ -229,7 +229,7 @@ void main() {
       expect(user.uid, '');
       expect(user.fullName, '');
       expect(user.email, '');
-      expect(user.role, 'customer');
+      expect(user.role, 'user');
       expect(user.photoUrl, isNull);
     });
 
@@ -248,7 +248,7 @@ void main() {
       expect(map['lastName'], 'Alhelou');
       expect(map['fullName'], 'Anas Alhelou');
       expect(map['email'], 'anas@venueease.com');
-      expect(map['role'], 'customer');
+      expect(map['role'], 'user');
       expect(map['photoUrl'], isNull);
       expect(map.containsKey('createdAt'), isTrue);
     });
@@ -288,7 +288,7 @@ void main() {
       expect(result.photoUploadError, isNull);
       expect(result.user.photoUrl, expectedUrl);
       expect(fakeFirestore.users['uid_42']?['photoUrl'], expectedUrl);
-      expect(fakeFirestore.users['uid_42']?['role'], 'customer');
+      expect(fakeFirestore.users['uid_42']?['role'], 'user');
       expect(fakeUser.updatedDisplayName, 'Hamza Barakat');
       expect(fakeUser.updatedPhotoUrl, expectedUrl);
     });
@@ -315,7 +315,7 @@ void main() {
         'firstName': 'Sara',
         'lastName': 'Ali',
         'email': 'sara@venueease.com',
-        'role': 'customer',
+        'role': 'user',
         'photoUrl': 'https://res.cloudinary.com/demo/image/upload/sara.jpg',
       };
       final controller = AuthController(
@@ -327,7 +327,7 @@ void main() {
       expect(user, isNotNull);
       expect(user!.uid, 'uid_99');
       expect(user.fullName, 'Sara Ali');
-      expect(user.role, 'customer');
+      expect(user.role, 'user');
       expect(
         user.photoUrl,
         'https://res.cloudinary.com/demo/image/upload/sara.jpg',
@@ -362,14 +362,14 @@ void main() {
       },
     );
 
-    test('signIn returns customer UserModel from Firestore', () async {
+    test('signIn returns user role UserModel from Firestore', () async {
       final firestore = _FakeFirestore();
       firestore.users['cust_1'] = {
         'uid': 'cust_1',
         'firstName': 'Lina',
         'lastName': 'Haddad',
         'email': 'lina@venueease.com',
-        'role': 'customer',
+        'role': 'user',
       };
       final controller = AuthController(
         auth: _FakeFirebaseAuth(_FakeUser('cust_1')),
@@ -381,7 +381,7 @@ void main() {
         password: 'password123',
       );
       expect(user.uid, 'cust_1');
-      expect(user.role, 'customer');
+      expect(user.role, 'user');
       expect(user.fullName, 'Lina Haddad');
     });
 
