@@ -101,8 +101,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CustomerHomeView), findsOneWidget);
-    expect(find.text('Customer Home'), findsOneWidget);
-    expect(find.text('user'), findsOneWidget);
+    expect(find.text('Find a venue for'), findsOneWidget);
+    expect(find.text('Hamza Barakat'), findsOneWidget);
   });
 
   testWidgets('SplashView routes authenticated admin to AdminDashboardView', (
