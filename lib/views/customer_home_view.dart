@@ -1,12 +1,15 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/venue_controller.dart';
 import '../models/user_model.dart';
+import '../models/venue_failure.dart';
 import '../models/venue_model.dart';
 import 'login_view.dart';
 import 'widgets/app_colors.dart';
 import 'widgets/venue_card.dart';
+import 'widgets/venues_loading_skeleton.dart';
+import 'widgets/venues_offline_view.dart';
 
 /// Customer home: greeting header, featured venue, venue list and bottom nav.
 class CustomerHomeView extends StatefulWidget {
@@ -63,6 +66,12 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
         _hasError = false;
         _isLoading = false;
       });
+    } on VenueFailure catch (_) {
+      if (!mounted || requestId != _loadRequestId) return;
+      setState(() {
+        _hasError = true;
+        _isLoading = false;
+      });
     } catch (_) {
       if (!mounted || requestId != _loadRequestId) return;
       setState(() {
@@ -90,12 +99,13 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
 
   void _showSoon(String message) {
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
+      ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(24, 0, 24, 100),
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+          duration: const Duration(seconds: 2),
         ),
       );
   }
@@ -201,6 +211,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
 
   @override
   Widget build(BuildContext context) {
+    final showOffline = !_isLoading && _hasError;
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       body: SafeArea(
@@ -209,8 +220,12 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(),
-                Expanded(child: _buildBody()),
+                if (!showOffline) _buildHeader(),
+                Expanded(
+                  child: showOffline
+                      ? VenuesOfflineView(onRetry: () => _loadVenues())
+                      : _buildBody(),
+                ),
               ],
             ),
             Positioned(left: 24, right: 24, bottom: 16, child: _buildNav()),
@@ -245,7 +260,11 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
             message: 'Notifications',
             child: Material(
               color: AppColors.inputFill,
-              shape: const CircleBorder(),
+              elevation: 1.5,
+              shadowColor: AppColors.ink.withValues(alpha: 0.18),
+              shape: const CircleBorder(
+                side: BorderSide(color: AppColors.divider, width: 0.5),
+              ),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => _showSoon('Notifications coming soon'),
@@ -314,102 +333,21 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeadline(),
-            const Expanded(
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.ink),
-              ),
-            ),
-          ],
-        ),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
+        children: [
+          _buildHeadline(),
+          const SizedBox(height: 18),
+          const VenuesLoadingSkeleton(),
+        ],
       );
     }
-
-    if (_hasError) return _buildError();
 
     return RefreshIndicator(
       color: AppColors.ink,
       onRefresh: () => _loadVenues(showSpinner: false),
       child: _venues.isEmpty ? _buildEmpty() : _buildList(),
-    );
-  }
-
-  Widget _buildError() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeadline(),
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 90),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 84,
-                      height: 84,
-                      decoration: const BoxDecoration(
-                        color: AppColors.inputFill,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          decoration: const BoxDecoration(
-                            color: AppColors.lime,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.wifi_off_rounded,
-                            size: 26,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Could not load venues',
-                      style: AppText.sheetTitle.copyWith(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Check your connection and try again',
-                      style: AppText.body,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.button,
-                          foregroundColor: Colors.white,
-                          shape: const StadiumBorder(),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 36),
-                        ),
-                        onPressed: () => _loadVenues(),
-                        child: Text('Retry', style: AppText.button),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -472,7 +410,8 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
         const SizedBox(height: 18),
         VenueHeroCard(
           venue: hero,
-          onFavoriteTap: () => _showSoon('Favorites coming soon'),
+          onFavoriteChanged: (_) => _showSoon('Favorites coming soon'),
+          onTap: () => _showSoon('Venue details coming soon'),
         ),
         const SizedBox(height: 22),
         Row(
@@ -492,7 +431,10 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
         for (final venue in rest)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: VenueCard(venue: venue),
+            child: VenueCard(
+              venue: venue,
+              onTap: () => _showSoon('Venue details coming soon'),
+            ),
           ),
       ],
     );
@@ -540,12 +482,12 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
           _NavIcon(
             label: 'Bookings',
             icon: Icons.calendar_today_outlined,
-            onTap: () => _showSoon('Coming soon'),
+            onTap: () => _showSoon('Bookings coming soon'),
           ),
           _NavIcon(
             label: 'Favorites',
             icon: Icons.favorite_border_rounded,
-            onTap: () => _showSoon('Coming soon'),
+            onTap: () => _showSoon('Favorites coming soon'),
           ),
           _NavIcon(
             label: 'Profile',

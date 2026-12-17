@@ -91,20 +91,35 @@ class _MetaRow extends StatelessWidget {
 String _guestsLabel(VenueModel venue) => 'Up to ${venue.capacity} guests';
 
 /// Large featured venue card with a bottom scrim and favourite button.
-class VenueHeroCard extends StatelessWidget {
+class VenueHeroCard extends StatefulWidget {
   final VenueModel venue;
   final VoidCallback? onTap;
-  final VoidCallback? onFavoriteTap;
+
+  /// Called with the new local favourite state after the heart is toggled.
+  final ValueChanged<bool>? onFavoriteChanged;
 
   const VenueHeroCard({
     super.key,
     required this.venue,
     this.onTap,
-    this.onFavoriteTap,
+    this.onFavoriteChanged,
   });
 
   @override
+  State<VenueHeroCard> createState() => _VenueHeroCardState();
+}
+
+class _VenueHeroCardState extends State<VenueHeroCard> {
+  bool _favorite = false;
+
+  void _toggleFavorite() {
+    setState(() => _favorite = !_favorite);
+    widget.onFavoriteChanged?.call(_favorite);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final venue = widget.venue;
     final metaStyle = AppText.bannerSubtitle.copyWith(
       color: Colors.white.withValues(alpha: 0.85),
       fontSize: 12.5,
@@ -136,23 +151,27 @@ class VenueHeroCard extends StatelessWidget {
             Positioned.fill(
               child: Material(
                 color: Colors.transparent,
-                child: InkWell(onTap: onTap),
+                child: InkWell(onTap: widget.onTap),
               ),
             ),
             Positioned(
               top: 14,
               right: 14,
               child: Material(
-                color: Colors.white.withValues(alpha: 0.85),
+                color: _favorite
+                    ? AppColors.lime
+                    : Colors.white.withValues(alpha: 0.85),
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: onFavoriteTap,
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
+                  onTap: _toggleFavorite,
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
                     child: Icon(
-                      Icons.favorite_border_rounded,
+                      _favorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
                       size: 22,
                       color: AppColors.ink,
                     ),
@@ -219,7 +238,7 @@ class VenueCard extends StatelessWidget {
     final metaStyle = AppText.caption.copyWith(fontSize: 12.5);
     return Material(
       color: AppColors.inputFill,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

@@ -10,6 +10,8 @@ import 'package:venue_ease/models/venue_model.dart';
 import 'package:venue_ease/views/customer_home_view.dart';
 import 'package:venue_ease/views/login_view.dart';
 import 'package:venue_ease/views/widgets/venue_card.dart';
+import 'package:venue_ease/views/widgets/venues_loading_skeleton.dart';
+import 'package:venue_ease/views/widgets/venues_offline_view.dart';
 
 import 'helpers/tiny_image_asset_bundle.dart';
 
@@ -58,7 +60,7 @@ VenueController _controllerOf(List<VenueModel> venues) =>
     VenueController(fetcher: () async => venues);
 
 void main() {
-  testWidgets('loading state shows header, headline and progress indicator', (
+  testWidgets('loading state shows skeleton with header, headline and nav', (
     tester,
   ) async {
     final completer = Completer<List<VenueModel>>();
@@ -66,15 +68,22 @@ void main() {
       tester,
       venueController: VenueController(fetcher: () => completer.future),
     );
+    // The skeleton pulses forever, so use pump() rather than pumpAndSettle().
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(VenuesLoadingSkeleton), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Hamza Barakat'), findsOneWidget);
     expect(find.text('Find a venue for'), findsOneWidget);
     expect(find.text('your next '), findsOneWidget);
     expect(find.text(' event.'), findsOneWidget);
+    expect(find.text('Venues'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
+    expect(find.byType(VenueHeroCard), findsNothing);
 
     completer.complete(const []);
     await tester.pumpAndSettle();
+    expect(find.byType(VenuesLoadingSkeleton), findsNothing);
   });
 
   testWidgets('greeting follows the time of day', (tester) async {
@@ -116,6 +125,14 @@ void main() {
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pump();
     expect(find.text('Notifications coming soon'), findsOneWidget);
+
+    // The notice must sit above the floating nav bar, not behind it.
+    await tester.pump(const Duration(milliseconds: 400));
+    final noticeBottom = tester
+        .getBottomLeft(find.text('Notifications coming soon'))
+        .dy;
+    final navTop = tester.getTopLeft(find.byTooltip('Bookings')).dy;
+    expect(noticeBottom, lessThan(navTop));
   });
 
   testWidgets(
@@ -219,7 +236,7 @@ void main() {
     expect(find.text('1 venue'), findsOneWidget);
   });
 
-  testWidgets('hero heart shows placeholder snackbar', (tester) async {
+  testWidgets('hero heart toggles visually and shows a notice', (tester) async {
     await _pumpHome(
       tester,
       venueController: _controllerOf(const [
@@ -228,9 +245,36 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
     await tester.tap(find.byIcon(Icons.favorite_border_rounded).first);
     await tester.pump();
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     expect(find.text('Favorites coming soon'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.favorite_rounded));
+    await tester.pump();
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+  });
+
+  testWidgets('tapping hero and list cards shows a details notice', (
+    tester,
+  ) async {
+    await _pumpHome(
+      tester,
+      venueController: _controllerOf(const [
+        VenueModel(id: 'a', name: 'Alpha', location: 'L1', capacity: 10),
+        VenueModel(id: 'b', name: 'Beta', location: 'L2', capacity: 20),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(VenueCard));
+    await tester.pump();
+    expect(find.text('Venue details coming soon'), findsOneWidget);
+
+    await tester.tapAt(tester.getCenter(find.byType(VenueHeroCard)));
+    await tester.pump();
+    expect(find.text('Venue details coming soon'), findsOneWidget);
   });
 
   testWidgets('AC-3: shows exact empty message when no venues exist', (
@@ -307,17 +351,25 @@ void main() {
     await _pumpHome(tester, venueController: controller);
     await tester.pumpAndSettle();
 
+    expect(find.byType(VenuesOfflineView), findsOneWidget);
     expect(find.text('Could not load venues'), findsOneWidget);
-    expect(find.text('Check your connection and try again'), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+    // Header and headline are hidden; the nav bar stays visible.
+    expect(find.text('Find a venue for'), findsNothing);
+    expect(find.text('Hamza Barakat'), findsNothing);
+    expect(find.text('Venues'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
+    expect(find.byType(VenueHeroCard), findsNothing);
+    expect(find.text('No venues are available yet'), findsNothing);
 
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 
     expect(attempt, 2);
     expect(find.text('Skyline Lounge'), findsWidgets);
-    expect(find.text('Could not load venues'), findsNothing);
+    expect(find.byType(VenuesOfflineView), findsNothing);
+    expect(find.text('Hamza Barakat'), findsOneWidget);
   });
 
   testWidgets('unexpected fetch errors also show the error state', (
@@ -327,11 +379,12 @@ void main() {
     await _pumpHome(tester, venueController: controller);
     await tester.pumpAndSettle();
 
+    expect(find.byType(VenuesOfflineView), findsOneWidget);
     expect(find.text('Could not load venues'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('bottom nav: Bookings and Favorites show Coming soon', (
+  testWidgets('bottom nav: Bookings and Favorites show coming-soon notices', (
     tester,
   ) async {
     await _pumpHome(tester, venueController: _controllerOf(const []));
@@ -341,11 +394,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Bookings'));
     await tester.pump();
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Bookings coming soon'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Favorites'));
     await tester.pump();
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Favorites coming soon'), findsOneWidget);
+    expect(find.text('Bookings coming soon'), findsNothing);
   });
 
   testWidgets('Profile sheet shows user details and Sign out works', (
