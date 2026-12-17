@@ -2,37 +2,64 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../models/venue_failure.dart';
 import 'app_colors.dart';
 
-/// Full-area offline state: disconnected Wi-Fi illustration, message and a
-/// dark pill `Retry` button.
+/// Full-area error state: shows the AC-4 offline Wi-Fi illustration for
+/// connectivity failures, or a distinct error icon and message for other
+/// failures, paired with a dark pill `Retry` button.
 class VenuesOfflineView extends StatelessWidget {
   final VoidCallback onRetry;
+  final VenueFailure? failure;
 
-  const VenuesOfflineView({super.key, required this.onRetry});
+  const VenuesOfflineView({super.key, required this.onRetry, this.failure});
 
   @override
   Widget build(BuildContext context) {
+    final activeFailure = failure;
+    final isNetworkError =
+        activeFailure == null || activeFailure.isNetworkError;
+    final isAuthError =
+        activeFailure?.code == 'permission-denied' ||
+        activeFailure?.code == 'unauthenticated';
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 96),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: 220,
-              height: 220,
-              child: Image.asset(
-                'assets/images/venues_offline.jpg',
-                fit: BoxFit.contain,
-                cacheWidth: 660,
-                // Multiply blends the photo's white backdrop into the canvas.
-                color: AppColors.scaffold,
-                colorBlendMode: BlendMode.multiply,
-                errorBuilder: (_, _, _) =>
-                    const CustomPaint(painter: _OfflineWifiPainter()),
+            if (isNetworkError)
+              SizedBox(
+                width: 220,
+                height: 220,
+                child: Image.asset(
+                  'assets/images/venues_offline.jpg',
+                  fit: BoxFit.contain,
+                  cacheWidth: 660,
+                  // Multiply blends the photo's white backdrop into the canvas.
+                  color: AppColors.scaffold,
+                  colorBlendMode: BlendMode.multiply,
+                  errorBuilder: (_, _, _) =>
+                      const CustomPaint(painter: _OfflineWifiPainter()),
+                ),
+              )
+            else
+              Container(
+                width: 88,
+                height: 88,
+                decoration: const BoxDecoration(
+                  color: AppColors.errorSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isAuthError
+                      ? Icons.lock_outline_rounded
+                      : Icons.error_outline_rounded,
+                  size: 40,
+                  color: AppColors.error,
+                ),
               ),
-            ),
             const SizedBox(height: 20),
             Text(
               'Could not load venues',
@@ -41,7 +68,9 @@ class VenuesOfflineView extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'Check your connection and try again.',
+              isNetworkError
+                  ? 'Check your connection and try again.'
+                  : activeFailure.message,
               style: AppText.body,
               textAlign: TextAlign.center,
             ),

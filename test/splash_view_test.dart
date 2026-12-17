@@ -101,7 +101,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CustomerHomeView), findsOneWidget);
-    expect(find.byType(CustomerHomeView), findsOneWidget);
     expect(find.byTooltip('Profile'), findsOneWidget);
   });
 

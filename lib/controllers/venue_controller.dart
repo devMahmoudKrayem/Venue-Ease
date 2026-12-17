@@ -55,7 +55,10 @@ class VenueController {
     } on SocketException {
       throw const VenueFailure.network();
     } catch (_) {
-      throw const VenueFailure.network(code: 'unknown');
+      throw const VenueFailure(
+        code: 'unknown',
+        message: 'An unexpected error occurred',
+      );
     }
   }
 
@@ -89,10 +92,20 @@ class VenueController {
       case 'deadline-exceeded':
       case 'network-request-failed':
         return const VenueFailure.network();
+      case 'permission-denied':
+        return const VenueFailure(
+          code: 'permission-denied',
+          message: 'You do not have permission to access venues',
+        );
+      case 'unauthenticated':
+        return const VenueFailure(
+          code: 'unauthenticated',
+          message: 'Please sign in again',
+        );
       default:
         return VenueFailure(
           code: e.code,
-          message: e.message ?? VenueFailure.connectionErrorMessage,
+          message: 'Could not load venues. Please try again',
         );
     }
   }

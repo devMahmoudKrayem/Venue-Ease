@@ -8,6 +8,9 @@ class VenueModel {
   final int capacity;
   final String photoUrl;
   final String description;
+
+  /// Hourly rental rate; `0.0` is the default fallback when price is missing
+  /// or invalid and must not be displayed to users as "Free".
   final double pricePerHour;
   final List<String> amenities;
   final DateTime? createdAt;
@@ -63,27 +66,25 @@ class VenueModel {
   }
 
   static int _parseCapacity(dynamic value) {
-    if (value is int) return value;
-    if (value is num) return value.isFinite ? value.toInt() : 0;
-    if (value is String) {
-      final trimmed = value.trim();
-      final parsedInt = int.tryParse(trimmed);
-      if (parsedInt != null) return parsedInt;
-      final parsedDouble = double.tryParse(trimmed);
-      if (parsedDouble != null && parsedDouble.isFinite) {
-        return parsedDouble.toInt();
-      }
+    if (value == null) return 0;
+    final num? parsed = value is num
+        ? value
+        : (value is String ? num.tryParse(value.trim()) : null);
+    if (parsed == null || !parsed.isFinite || parsed <= 0 || parsed % 1 != 0) {
+      return 0;
     }
-    return 0;
+    return parsed.toInt();
   }
 
+  /// Parses `pricePerHour`, returning `0.0` when missing, invalid, non-finite,
+  /// or negative. `0.0` is a fallback sentinel and must not be shown as "Free".
   static double _parsePricePerHour(dynamic value) {
-    if (value is num) return value.isFinite ? value.toDouble() : 0.0;
-    if (value is String) {
-      final parsed = double.tryParse(value.trim());
-      if (parsed != null && parsed.isFinite) return parsed;
-    }
-    return 0.0;
+    if (value == null) return 0.0;
+    final double? parsed = value is num
+        ? value.toDouble()
+        : (value is String ? double.tryParse(value.trim()) : null);
+    if (parsed == null || !parsed.isFinite || parsed < 0) return 0.0;
+    return parsed == 0 ? 0.0 : parsed;
   }
 
   static List<String> _parseAmenities(dynamic value) {

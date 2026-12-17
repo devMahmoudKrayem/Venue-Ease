@@ -54,8 +54,17 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp;
 
       allow update: if isOwner(userId)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.role == resource.data.role;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'firstName',
+          'lastName',
+          'fullName',
+          'photoUrl'
+        ])
+        && request.resource.data.firstName is string
+        && request.resource.data.lastName is string
+        && request.resource.data.fullName is string
+        && (request.resource.data.photoUrl == null
+          || request.resource.data.photoUrl is string);
 
       allow delete: if false;
     }

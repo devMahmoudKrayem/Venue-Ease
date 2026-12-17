@@ -15,6 +15,26 @@ import 'package:venue_ease/views/widgets/venues_offline_view.dart';
 
 import 'helpers/tiny_image_asset_bundle.dart';
 
+class _RawThrowingVenueController extends VenueController {
+  int attempts = 0;
+
+  @override
+  Future<List<VenueModel>> fetchVenues() async {
+    attempts++;
+    if (attempts == 1) {
+      throw StateError('raw controller error');
+    }
+    return const [
+      VenueModel(
+        id: 'v1',
+        name: 'Recovered Hall',
+        location: 'Central',
+        capacity: 120,
+      ),
+    ];
+  }
+}
+
 class _StubAuthController extends AuthController {
   int signOutCalls = 0;
 
@@ -236,7 +256,9 @@ void main() {
     expect(find.text('1 venue'), findsOneWidget);
   });
 
-  testWidgets('hero heart toggles visually and shows a notice', (tester) async {
+  testWidgets('VenueHeroCard does not show a heart favorite button', (
+    tester,
+  ) async {
     await _pumpHome(
       tester,
       venueController: _controllerOf(const [
@@ -245,15 +267,39 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
-    await tester.tap(find.byIcon(Icons.favorite_border_rounded).first);
-    await tester.pump();
-    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-    expect(find.text('Favorites coming soon'), findsOneWidget);
+    final heroFinder = find.byType(VenueHeroCard);
+    expect(heroFinder, findsOneWidget);
+    expect(
+      find.descendant(
+        of: heroFinder,
+        matching: find.byIcon(Icons.favorite_border_rounded),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: heroFinder,
+        matching: find.byIcon(Icons.favorite_rounded),
+      ),
+      findsNothing,
+    );
+  });
 
-    await tester.tap(find.byIcon(Icons.favorite_rounded));
-    await tester.pump();
-    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+  testWidgets('cards display "Capacity unavailable" when capacity <= 0', (
+    tester,
+  ) async {
+    await _pumpHome(
+      tester,
+      venueController: _controllerOf(const [
+        VenueModel(id: 'a', name: 'Alpha', location: 'L1', capacity: 0),
+        VenueModel(id: 'b', name: 'Beta', location: 'L2', capacity: -5),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    // Appears once on the hero card (Alpha) and once on the compact card (Beta).
+    expect(find.text('Capacity unavailable'), findsNWidgets(2));
+    expect(find.textContaining('guests'), findsNothing);
   });
 
   testWidgets('tapping hero and list cards shows a details notice', (
@@ -372,17 +418,88 @@ void main() {
     expect(find.text('Hamza Barakat'), findsOneWidget);
   });
 
-  testWidgets('unexpected fetch errors also show the error state', (
-    tester,
-  ) async {
-    final controller = VenueController(fetcher: () async => throw 'boom');
-    await _pumpHome(tester, venueController: controller);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'non-network errors surface distinct messages with working Retry',
+    (tester) async {
+      final cases = <({Object error, String expectedMessage, IconData icon})>[
+        (
+          error: const VenueFailure(
+            code: 'permission-denied',
+            message: 'You do not have permission to access venues',
+          ),
+          expectedMessage: 'You do not have permission to access venues',
+          icon: Icons.lock_outline_rounded,
+        ),
+        (
+          error: const VenueFailure(
+            code: 'unauthenticated',
+            message: 'Please sign in again',
+          ),
+          expectedMessage: 'Please sign in again',
+          icon: Icons.lock_outline_rounded,
+        ),
+        (
+          error: StateError('boom'),
+          expectedMessage: 'An unexpected error occurred',
+          icon: Icons.error_outline_rounded,
+        ),
+      ];
 
-    expect(find.byType(VenuesOfflineView), findsOneWidget);
-    expect(find.text('Could not load venues'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-  });
+      for (final testCase in cases) {
+        var attempt = 0;
+        final controller = VenueController(
+          fetcher: () async {
+            attempt++;
+            if (attempt == 1) throw testCase.error;
+            return const [
+              VenueModel(
+                id: 'v1',
+                name: 'Recovered Hall',
+                location: 'Central',
+                capacity: 120,
+              ),
+            ];
+          },
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpHome(tester, venueController: controller);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VenuesOfflineView), findsOneWidget);
+        expect(find.text('Could not load venues'), findsOneWidget);
+        expect(find.text(testCase.expectedMessage), findsOneWidget);
+        expect(find.text('Check your connection and try again.'), findsNothing);
+        expect(find.byIcon(testCase.icon), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+
+        expect(attempt, 2);
+        expect(find.text('Recovered Hall'), findsWidgets);
+        expect(find.byType(VenuesOfflineView), findsNothing);
+      }
+
+      final rawController = _RawThrowingVenueController();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpHome(tester, venueController: rawController);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VenuesOfflineView), findsOneWidget);
+      expect(find.text('Could not load venues'), findsOneWidget);
+      expect(find.text('An unexpected error occurred'), findsOneWidget);
+      expect(find.text('Check your connection and try again.'), findsNothing);
+      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(rawController.attempts, 2);
+      expect(find.text('Recovered Hall'), findsWidgets);
+      expect(find.byType(VenuesOfflineView), findsNothing);
+    },
+  );
 
   testWidgets('bottom nav: Bookings and Favorites show coming-soon notices', (
     tester,

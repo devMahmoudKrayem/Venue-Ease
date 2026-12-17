@@ -149,6 +149,54 @@ void main() {
       expect(defaults.updatedAt, isNull);
     });
 
+    test('fromMap rejects negative, zero, fractional, and non-finite capacity and negative/non-finite pricePerHour', () {
+      for (final badCapacity in [
+        -10,
+        -5.0,
+        '-3',
+        0,
+        0.0,
+        '0',
+        25.5,
+        '12.3',
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        'NaN',
+        'Infinity',
+        true,
+      ]) {
+        final venue = VenueModel.fromMap('cap_bad', {'capacity': badCapacity});
+        expect(venue.capacity, 0, reason: 'capacity=$badCapacity');
+      }
+
+      for (final badPrice in [
+        -1,
+        -0.01,
+        '-25.5',
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        'NaN',
+        'Infinity',
+        false,
+      ]) {
+        final venue = VenueModel.fromMap('price_bad', {
+          'pricePerHour': badPrice,
+        });
+        expect(venue.pricePerHour, 0.0, reason: 'pricePerHour=$badPrice');
+      }
+
+      expect(
+        VenueModel.fromMap('p_zero', {'pricePerHour': 0}).pricePerHour,
+        0.0,
+      );
+      expect(
+        VenueModel.fromMap('p_neg_zero', {'pricePerHour': -0.0}).pricePerHour,
+        0.0,
+      );
+    });
+
     test('toMap serializes all fields and round-trips through fromMap', () {
       final created = DateTime.utc(2026, 4, 1, 10, 0);
       final updated = DateTime.utc(2026, 4, 2, 12, 30);
@@ -360,5 +408,94 @@ void main() {
         ),
       );
     });
+
+    test('maps permission-denied, unauthenticated, and unknown FirebaseException without exposing raw details', () async {
+      final permissionController = VenueController(
+        firestore: _FakeFirestore(
+          (_) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+            message: 'Missing or insufficient permissions.',
+          ),
+        ),
+      );
+      await expectLater(
+        permissionController.fetchVenues(),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'permission-denied')
+              .having((e) => e.isNetworkError, 'isNetworkError', isFalse)
+              .having(
+                (e) => e.message,
+                'message',
+                'You do not have permission to access venues',
+              ),
+        ),
+      );
+
+      final unauthController = VenueController(
+        firestore: _FakeFirestore(
+          (_) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unauthenticated',
+            message: 'Request had invalid authentication credentials.',
+          ),
+        ),
+      );
+      await expectLater(
+        unauthController.fetchVenues(),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'unauthenticated')
+              .having((e) => e.isNetworkError, 'isNetworkError', isFalse)
+              .having((e) => e.message, 'message', 'Please sign in again'),
+        ),
+      );
+
+      final defaultController = VenueController(
+        firestore: _FakeFirestore(
+          (_) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'internal',
+            message: 'Sensitive internal backend stack trace',
+          ),
+        ),
+      );
+      await expectLater(
+        defaultController.fetchVenues(),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'internal')
+              .having((e) => e.isNetworkError, 'isNetworkError', isFalse)
+              .having(
+                (e) => e.message,
+                'message',
+                'Could not load venues. Please try again',
+              ),
+        ),
+      );
+    });
+
+    test(
+      'maps unexpected non-Firebase errors to non-network unknown VenueFailure',
+      () async {
+        final controller = VenueController(
+          fetcher: () async => throw StateError('unexpected boom'),
+        );
+        await expectLater(
+          controller.fetchVenues(),
+          throwsA(
+            isA<VenueFailure>()
+                .having((e) => e.code, 'code', 'unknown')
+                .having((e) => e.isNetworkError, 'isNetworkError', isFalse)
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'An unexpected error occurred',
+                ),
+          ),
+        );
+      },
+    );
   });
 }

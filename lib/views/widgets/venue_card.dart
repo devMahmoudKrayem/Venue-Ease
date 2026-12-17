@@ -88,38 +88,19 @@ class _MetaRow extends StatelessWidget {
   }
 }
 
-String _guestsLabel(VenueModel venue) => 'Up to ${venue.capacity} guests';
+String _guestsLabel(VenueModel venue) => venue.capacity > 0
+    ? 'Up to ${venue.capacity} guests'
+    : 'Capacity unavailable';
 
-/// Large featured venue card with a bottom scrim and favourite button.
-class VenueHeroCard extends StatefulWidget {
+/// Large featured venue card with a bottom scrim.
+class VenueHeroCard extends StatelessWidget {
   final VenueModel venue;
   final VoidCallback? onTap;
 
-  /// Called with the new local favourite state after the heart is toggled.
-  final ValueChanged<bool>? onFavoriteChanged;
-
-  const VenueHeroCard({
-    super.key,
-    required this.venue,
-    this.onTap,
-    this.onFavoriteChanged,
-  });
-
-  @override
-  State<VenueHeroCard> createState() => _VenueHeroCardState();
-}
-
-class _VenueHeroCardState extends State<VenueHeroCard> {
-  bool _favorite = false;
-
-  void _toggleFavorite() {
-    setState(() => _favorite = !_favorite);
-    widget.onFavoriteChanged?.call(_favorite);
-  }
+  const VenueHeroCard({super.key, required this.venue, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final venue = widget.venue;
     final metaStyle = AppText.bannerSubtitle.copyWith(
       color: Colors.white.withValues(alpha: 0.85),
       fontSize: 12.5,
@@ -151,32 +132,7 @@ class _VenueHeroCardState extends State<VenueHeroCard> {
             Positioned.fill(
               child: Material(
                 color: Colors.transparent,
-                child: InkWell(onTap: widget.onTap),
-              ),
-            ),
-            Positioned(
-              top: 14,
-              right: 14,
-              child: Material(
-                color: _favorite
-                    ? AppColors.lime
-                    : Colors.white.withValues(alpha: 0.85),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _toggleFavorite,
-                  child: SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: Icon(
-                      _favorite
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      size: 22,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
+                child: InkWell(onTap: onTap),
               ),
             ),
             Positioned(

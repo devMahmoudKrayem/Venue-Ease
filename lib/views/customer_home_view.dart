@@ -40,7 +40,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
 
   bool _signingOut = false;
   bool _isLoading = true;
-  bool _hasError = false;
+  VenueFailure? _failure;
   List<VenueModel> _venues = const [];
   int _loadRequestId = 0;
 
@@ -55,7 +55,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
     if (showSpinner && mounted) {
       setState(() {
         _isLoading = true;
-        _hasError = false;
+        _failure = null;
       });
     }
     try {
@@ -63,19 +63,22 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
       if (!mounted || requestId != _loadRequestId) return;
       setState(() {
         _venues = venues;
-        _hasError = false;
+        _failure = null;
         _isLoading = false;
       });
-    } on VenueFailure catch (_) {
+    } on VenueFailure catch (e) {
       if (!mounted || requestId != _loadRequestId) return;
       setState(() {
-        _hasError = true;
+        _failure = e;
         _isLoading = false;
       });
     } catch (_) {
       if (!mounted || requestId != _loadRequestId) return;
       setState(() {
-        _hasError = true;
+        _failure = const VenueFailure(
+          code: 'unknown',
+          message: 'An unexpected error occurred',
+        );
         _isLoading = false;
       });
     }
@@ -211,7 +214,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final showOffline = !_isLoading && _hasError;
+    final showError = !_isLoading && _failure != null;
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       body: SafeArea(
@@ -220,10 +223,13 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!showOffline) _buildHeader(),
+                if (!showError) _buildHeader(),
                 Expanded(
-                  child: showOffline
-                      ? VenuesOfflineView(onRetry: () => _loadVenues())
+                  child: showError
+                      ? VenuesOfflineView(
+                          failure: _failure,
+                          onRetry: () => _loadVenues(),
+                        )
                       : _buildBody(),
                 ),
               ],
@@ -410,7 +416,6 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
         const SizedBox(height: 18),
         VenueHeroCard(
           venue: hero,
-          onFavoriteChanged: (_) => _showSoon('Favorites coming soon'),
           onTap: () => _showSoon('Venue details coming soon'),
         ),
         const SizedBox(height: 22),
