@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/venue_controller.dart';
@@ -6,6 +6,7 @@ import '../models/user_model.dart';
 import '../models/venue_failure.dart';
 import '../models/venue_model.dart';
 import 'login_view.dart';
+import 'venue_details_view.dart';
 import 'widgets/app_colors.dart';
 import 'widgets/venue_card.dart';
 import 'widgets/venues_loading_skeleton.dart';
@@ -98,6 +99,15 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
     } finally {
       if (mounted) setState(() => _signingOut = false);
     }
+  }
+
+  void _openVenueDetails(VenueModel venue) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            VenueDetailsView(venue: venue, venueController: _venueController),
+      ),
+    );
   }
 
   void _showSoon(String message) {
@@ -414,10 +424,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
       children: [
         _buildHeadline(),
         const SizedBox(height: 18),
-        VenueHeroCard(
-          venue: hero,
-          onTap: () => _showSoon('Venue details coming soon'),
-        ),
+        VenueHeroCard(venue: hero, onTap: () => _openVenueDetails(hero)),
         const SizedBox(height: 22),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -438,7 +445,7 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
             padding: const EdgeInsets.only(bottom: 12),
             child: VenueCard(
               venue: venue,
-              onTap: () => _showSoon('Venue details coming soon'),
+              onTap: () => _openVenueDetails(venue),
             ),
           ),
       ],

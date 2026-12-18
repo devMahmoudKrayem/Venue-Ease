@@ -35,18 +35,64 @@ class _FakeQuerySnapshot implements QuerySnapshot<Map<String, dynamic>> {
 }
 
 // ignore: subtype_of_sealed_class
-class _FakeCollectionReference
-    implements CollectionReference<Map<String, dynamic>> {
-  final Future<QuerySnapshot<Map<String, dynamic>>> Function(
+class _FakeDocumentSnapshot implements DocumentSnapshot<Map<String, dynamic>> {
+  @override
+  final String id;
+  @override
+  final bool exists;
+  final Map<String, dynamic>? _data;
+
+  _FakeDocumentSnapshot(this.id, this._data, {this.exists = true});
+
+  @override
+  Map<String, dynamic>? data() => _data;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _FakeDocumentReference
+    implements DocumentReference<Map<String, dynamic>> {
+  final String docId;
+  final Future<DocumentSnapshot<Map<String, dynamic>>> Function(
+    String id,
     GetOptions? options,
   )
   onGet;
 
-  _FakeCollectionReference(this.onGet);
+  _FakeDocumentReference(this.docId, this.onGet);
+
+  @override
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
+      onGet(docId, options);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _FakeCollectionReference
+    implements CollectionReference<Map<String, dynamic>> {
+  final Future<QuerySnapshot<Map<String, dynamic>>> Function(
+    GetOptions? options,
+  )?
+  onGet;
+  final Future<DocumentSnapshot<Map<String, dynamic>>> Function(
+    String id,
+    GetOptions? options,
+  )?
+  onGetDoc;
+
+  _FakeCollectionReference({this.onGet, this.onGetDoc});
 
   @override
   Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
-      onGet(options);
+      onGet!(options);
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _FakeDocumentReference(path ?? '', onGetDoc!);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -55,15 +101,23 @@ class _FakeCollectionReference
 class _FakeFirestore implements FirebaseFirestore {
   final Future<QuerySnapshot<Map<String, dynamic>>> Function(
     GetOptions? options,
-  )
+  )?
   onGetVenues;
+  final Future<DocumentSnapshot<Map<String, dynamic>>> Function(
+    String id,
+    GetOptions? options,
+  )?
+  onGetVenueById;
 
-  _FakeFirestore(this.onGetVenues);
+  _FakeFirestore(this.onGetVenues, {this.onGetVenueById});
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String collectionPath) {
     expect(collectionPath, 'venues');
-    return _FakeCollectionReference(onGetVenues);
+    return _FakeCollectionReference(
+      onGet: onGetVenues,
+      onGetDoc: onGetVenueById,
+    );
   }
 
   @override
@@ -497,5 +551,222 @@ void main() {
         );
       },
     );
+  });
+
+  group('VenueController.fetchVenueById', () {
+    test(
+      'reads single venue document with Source.server and parses fields',
+      () async {
+        String? capturedId;
+        GetOptions? capturedOptions;
+        final controller = VenueController(
+          firestore: _FakeFirestore(
+            null,
+            onGetVenueById: (id, options) async {
+              capturedId = id;
+              capturedOptions = options;
+              return _FakeDocumentSnapshot('venue_42', {
+                'name': 'Olive Grove Hall',
+                'location': 'Rimal, Gaza',
+                'capacity': 350,
+                'pricePerHour': 220.5,
+                'description': 'Limestone hall with garden entrance.',
+                'amenities': ['WiFi', 'Stage'],
+              });
+            },
+          ),
+        );
+
+        final venue = await controller.fetchVenueById(' venue_42 ');
+        expect(capturedId, 'venue_42');
+        expect(capturedOptions?.source, Source.server);
+        expect(venue, isNotNull);
+        expect(venue!.id, 'venue_42');
+        expect(venue.name, 'Olive Grove Hall');
+        expect(venue.location, 'Rimal, Gaza');
+        expect(venue.capacity, 350);
+        expect(venue.pricePerHour, 220.5);
+        expect(venue.description, 'Limestone hall with garden entrance.');
+        expect(venue.amenities, ['WiFi', 'Stage']);
+      },
+    );
+
+    test(
+      'returns null when document does not exist, data is null, or id is blank',
+      () async {
+        final missingController = VenueController(
+          firestore: _FakeFirestore(
+            null,
+            onGetVenueById: (id, _) async =>
+                _FakeDocumentSnapshot(id, null, exists: false),
+          ),
+        );
+        expect(await missingController.fetchVenueById('missing_1'), isNull);
+        expect(await missingController.fetchVenueById('   '), isNull);
+
+        final nullDataController = VenueController(
+          firestore: _FakeFirestore(
+            null,
+            onGetVenueById: (id, _) async =>
+                _FakeDocumentSnapshot(id, null, exists: true),
+          ),
+        );
+        expect(await nullDataController.fetchVenueById('empty_doc'), isNull);
+      },
+    );
+
+    test(
+      'supports venueByIdFetcher override and maps network/timeout errors',
+      () async {
+        final overrideController = VenueController(
+          venueByIdFetcher: (id) async => VenueModel(
+            id: id,
+            name: 'Override Hall',
+            location: 'Center',
+            capacity: 80,
+          ),
+        );
+        final found = await overrideController.fetchVenueById('v9');
+        expect(found?.id, 'v9');
+        expect(found?.name, 'Override Hall');
+
+        for (final code in [
+          'unavailable',
+          'deadline-exceeded',
+          'network-request-failed',
+        ]) {
+          final fbNetController = VenueController(
+            firestore: _FakeFirestore(
+              null,
+              onGetVenueById: (_, _) async => throw FirebaseException(
+                plugin: 'cloud_firestore',
+                code: code,
+              ),
+            ),
+          );
+          await expectLater(
+            fbNetController.fetchVenueById('v1'),
+            throwsA(
+              isA<VenueFailure>().having(
+                (e) => e.isNetworkError,
+                'net',
+                isTrue,
+              ),
+            ),
+          );
+        }
+
+        final socketController = VenueController(
+          venueByIdFetcher: (_) async =>
+              throw const SocketException('No internet'),
+        );
+        await expectLater(
+          socketController.fetchVenueById('v1'),
+          throwsA(
+            isA<VenueFailure>().having((e) => e.isNetworkError, 'net', isTrue),
+          ),
+        );
+
+        final slowController = VenueController(
+          timeout: const Duration(milliseconds: 20),
+          venueByIdFetcher: (_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            return null;
+          },
+        );
+        await expectLater(
+          slowController.fetchVenueById('v1'),
+          throwsA(
+            isA<VenueFailure>().having((e) => e.isNetworkError, 'net', isTrue),
+          ),
+        );
+      },
+    );
+
+    test('maps permission-denied, unauthenticated, default Firebase, and unexpected errors', () async {
+      final permissionController = VenueController(
+        firestore: _FakeFirestore(
+          null,
+          onGetVenueById: (_, _) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+            message: 'Missing permissions',
+          ),
+        ),
+      );
+      await expectLater(
+        permissionController.fetchVenueById('v1'),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'permission-denied')
+              .having((e) => e.isNetworkError, 'net', isFalse)
+              .having(
+                (e) => e.message,
+                'message',
+                'You do not have permission to access venues',
+              ),
+        ),
+      );
+
+      final unauthController = VenueController(
+        firestore: _FakeFirestore(
+          null,
+          onGetVenueById: (_, _) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unauthenticated',
+          ),
+        ),
+      );
+      await expectLater(
+        unauthController.fetchVenueById('v1'),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'unauthenticated')
+              .having((e) => e.isNetworkError, 'net', isFalse)
+              .having((e) => e.message, 'message', 'Please sign in again'),
+        ),
+      );
+
+      final defaultFbController = VenueController(
+        firestore: _FakeFirestore(
+          null,
+          onGetVenueById: (_, _) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'internal',
+            message: 'Internal server trace',
+          ),
+        ),
+      );
+      await expectLater(
+        defaultFbController.fetchVenueById('v1'),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'internal')
+              .having((e) => e.isNetworkError, 'net', isFalse)
+              .having(
+                (e) => e.message,
+                'message',
+                'Could not load venues. Please try again',
+              ),
+        ),
+      );
+
+      final unexpectedController = VenueController(
+        venueByIdFetcher: (_) async => throw StateError('unexpected'),
+      );
+      await expectLater(
+        unexpectedController.fetchVenueById('v1'),
+        throwsA(
+          isA<VenueFailure>()
+              .having((e) => e.code, 'code', 'unknown')
+              .having((e) => e.isNetworkError, 'net', isFalse)
+              .having(
+                (e) => e.message,
+                'message',
+                'An unexpected error occurred',
+              ),
+        ),
+      );
+    });
   });
 }

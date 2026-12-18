@@ -10,20 +10,27 @@ import '../models/venue_model.dart';
 /// requiring `Firebase.initializeApp()`.
 typedef VenueListFetcher = Future<List<VenueModel>> Function();
 
+/// Optional callback used to supply a single venue by ID in unit and widget
+/// tests without requiring `Firebase.initializeApp()`.
+typedef VenueByIdFetcher = Future<VenueModel?> Function(String venueId);
+
 /// Controller responsible for loading and sorting venues from Firestore.
 class VenueController {
   static const Duration fetchTimeout = Duration(seconds: 10);
 
   final FirebaseFirestore? _firestoreOverride;
   final VenueListFetcher? _fetcherOverride;
+  final VenueByIdFetcher? _venueByIdFetcherOverride;
   final Duration timeout;
 
   VenueController({
     FirebaseFirestore? firestore,
     VenueListFetcher? fetcher,
+    VenueByIdFetcher? venueByIdFetcher,
     this.timeout = fetchTimeout,
   }) : _firestoreOverride = firestore,
-       _fetcherOverride = fetcher;
+       _fetcherOverride = fetcher,
+       _venueByIdFetcherOverride = venueByIdFetcher;
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
@@ -32,7 +39,7 @@ class VenueController {
   /// cache) with a 10-second timeout, sorted newest-first with alphabetical
   /// `name` fallback.
   Future<List<VenueModel>> fetchVenues() async {
-    try {
+    return _runWithErrorMapping(() async {
       final List<VenueModel> venues;
       if (_fetcherOverride != null) {
         venues = await _fetcherOverride().timeout(timeout);
@@ -46,6 +53,33 @@ class VenueController {
             .toList();
       }
       return _sortVenues(venues);
+    });
+  }
+
+  /// Fetches a single venue by [venueId] directly from Firestore's server
+  /// with a 10-second timeout. Returns `null` if the document does not exist.
+  Future<VenueModel?> fetchVenueById(String venueId) async {
+    final trimmedId = venueId.trim();
+    if (trimmedId.isEmpty) return null;
+    return _runWithErrorMapping(() async {
+      if (_venueByIdFetcherOverride != null) {
+        return await _venueByIdFetcherOverride(trimmedId).timeout(timeout);
+      }
+      final doc = await _firestore
+          .collection('venues')
+          .doc(trimmedId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(timeout);
+      if (!doc.exists) return null;
+      final data = doc.data();
+      if (data == null) return null;
+      return VenueModel.fromMap(doc.id, data);
+    });
+  }
+
+  Future<T> _runWithErrorMapping<T>(Future<T> Function() action) async {
+    try {
+      return await action();
     } on VenueFailure {
       rethrow;
     } on FirebaseException catch (e) {
