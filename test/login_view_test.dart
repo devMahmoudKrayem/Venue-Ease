@@ -202,10 +202,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CustomerHomeView), findsOneWidget);
-      expect(find.text('Customer Home'), findsOneWidget);
+      // No Firebase in unit tests, so venues fail to load (offline view).
+      expect(find.text('Could not load venues'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
       expect(find.text('Hamza Barakat'), findsOneWidget);
       expect(find.text('user'), findsOneWidget);
-
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
 

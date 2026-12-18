@@ -327,6 +327,6 @@ void main() {
     expect(controller.lastProfileImageBytes, validPng);
     expect(controller.lastProfileImageFilename, 'widget_photo_test.png');
     expect(find.textContaining('Upload preset not found'), findsOneWidget);
-    expect(find.text('user'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
   });
 }
