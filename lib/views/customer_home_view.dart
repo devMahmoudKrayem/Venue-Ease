@@ -104,8 +104,19 @@ class _CustomerHomeViewState extends State<CustomerHomeView> {
   void _openVenueDetails(VenueModel venue) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            VenueDetailsView(venue: venue, venueController: _venueController),
+        builder: (_) => VenueDetailsView(
+          venue: venue,
+          venueController: _venueController,
+          onVenueChanged: (updated) {
+            if (!mounted) return;
+            setState(() {
+              _venues = [
+                for (final item in _venues)
+                  if (item.id != venue.id) item else ?updated,
+              ];
+            });
+          },
+        ),
       ),
     );
   }

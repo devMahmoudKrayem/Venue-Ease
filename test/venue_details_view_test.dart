@@ -142,42 +142,28 @@ void main() {
     },
   );
 
-  testWidgets(
-    'AC-4: Check Availability and Request Booking show Sprint 3 notices',
-    (tester) async {
-      const venue = VenueModel(
-        id: 'v1',
-        name: 'Olive Grove Hall',
-        location: 'Rimal, Gaza',
-        capacity: 350,
-        pricePerHour: 150,
-      );
+  testWidgets('AC-4: Check Availability shows Sprint 3 notice', (tester) async {
+    const venue = VenueModel(
+      id: 'v1',
+      name: 'Olive Grove Hall',
+      location: 'Rimal, Gaza',
+      capacity: 350,
+      pricePerHour: 150,
+    );
 
-      await _pumpDetails(tester, venue: venue);
+    await _pumpDetails(tester, venue: venue);
 
-      expect(find.text('Check Availability'), findsOneWidget);
-      expect(find.text('Request Booking'), findsOneWidget);
+    expect(find.text('Check Availability'), findsOneWidget);
+    expect(find.text('Request Booking'), findsNothing);
 
-      await tester.tap(find.text('Check Availability'));
-      await tester.pump();
-      expect(
-        find.text('Check Availability is coming in Sprint 3'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Request Booking'));
-      await tester.pump();
-      expect(
-        find.text('Request Booking is coming in Sprint 3'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Check Availability is coming in Sprint 3'),
-        findsNothing,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.text('Check Availability'));
+    await tester.pump();
+    expect(
+      find.text('Check Availability is coming in Sprint 3'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('AC-5: tapping Back pops smoothly to previous screen', (
     tester,
@@ -296,7 +282,9 @@ void main() {
         1000,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Emerald Hall'), findsOneWidget);
+      expect(find.text('Emerald Hall'), findsNothing);
+      expect(find.text('Check Availability'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
       expect(find.text('This venue is no longer available'), findsOneWidget);
 
       // Case 2: VenueFailure

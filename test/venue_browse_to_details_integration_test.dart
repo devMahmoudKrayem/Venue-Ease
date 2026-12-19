@@ -118,7 +118,7 @@ void main() {
       expect(find.text(r'$165 / hr'), findsOneWidget);
       expect(find.text('Sound System'), findsOneWidget);
 
-      // 4. Tap Check Availability & Request Booking action placeholders.
+      // 4. Tap Check Availability action placeholder.
       await tester.tap(find.text('Check Availability'));
       await tester.pump();
       expect(
@@ -126,12 +126,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Request Booking'));
-      await tester.pump();
-      expect(
-        find.text('Request Booking is coming in Sprint 3'),
-        findsOneWidget,
-      );
+      expect(find.text('Request Booking'), findsNothing);
 
       // 5. Tap Back -> returns cleanly to CustomerHomeView with list intact.
       await tester.tap(find.byTooltip('Back'));
@@ -141,6 +136,9 @@ void main() {
       expect(find.byType(CustomerHomeView), findsOneWidget);
       expect(find.byType(VenueHeroCard), findsOneWidget);
       expect(find.byType(VenueCard), findsOneWidget);
+      expect(find.text('Olive Grove Hall (Updated)'), findsOneWidget);
+      expect(find.text('Olive Grove Hall'), findsNothing);
+      expect(find.text('Up to 380 guests'), findsOneWidget);
 
       // 6. Tap compact VenueCard -> opens VenueDetailsView for Cedar Boardroom.
       await tester.tap(find.byType(VenueCard));

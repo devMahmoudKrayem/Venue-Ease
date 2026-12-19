@@ -12,11 +12,13 @@ import 'widgets/venue_card.dart';
 class VenueDetailsView extends StatefulWidget {
   final VenueModel venue;
   final VenueController? venueController;
+  final ValueChanged<VenueModel?>? onVenueChanged;
 
   const VenueDetailsView({
     super.key,
     required this.venue,
     this.venueController,
+    this.onVenueChanged,
   });
 
   @override
@@ -25,6 +27,7 @@ class VenueDetailsView extends StatefulWidget {
 
 class _VenueDetailsViewState extends State<VenueDetailsView> {
   late VenueModel _venue = widget.venue;
+  bool _unavailable = false;
   late final VenueController _venueController =
       widget.venueController ?? VenueController();
 
@@ -33,18 +36,21 @@ class _VenueDetailsViewState extends State<VenueDetailsView> {
     super.didUpdateWidget(oldWidget);
     if (widget.venue != oldWidget.venue) {
       _venue = widget.venue;
+      _unavailable = false;
     }
   }
 
   Future<void> _refreshVenue() async {
     try {
-      final updated = await _venueController.fetchVenueById(_venue.id);
-      if (!mounted) return;
+      final id = _venue.id;
+      final updated = await _venueController.fetchVenueById(id);
+      if (!mounted || _venue.id != id) return;
       if (updated == null) {
-        _showSnackBar('This venue is no longer available');
-        return;
+        setState(() => _unavailable = true);
+      } else {
+        setState(() => _venue = updated);
       }
-      setState(() => _venue = updated);
+      widget.onVenueChanged?.call(updated);
     } on VenueFailure catch (e) {
       if (!mounted) return;
       _showSnackBar(e.message);
@@ -78,6 +84,12 @@ class _VenueDetailsViewState extends State<VenueDetailsView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_unavailable) {
+      return Scaffold(
+        appBar: AppBar(leading: const BackButton()),
+        body: const Center(child: Text('This venue is no longer available')),
+      );
+    }
     final heroHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(
       240.0,
       500.0,
@@ -310,26 +322,6 @@ class _VenueDetailsViewState extends State<VenueDetailsView> {
                   child: Text('Check Availability', style: AppText.button),
                 ),
               ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 50,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.inputFill,
-                    foregroundColor: AppColors.ink,
-                    side: const BorderSide(color: AppColors.divider),
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: () =>
-                      _showSnackBar('Request Booking is coming in Sprint 3'),
-                  child: Text(
-                    'Request Booking',
-                    style: AppText.sheetOption.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -379,8 +371,7 @@ class _InfoCard extends StatelessWidget {
                   style: AppText.sheetOption.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                 ),
                 const SizedBox(height: 2),
                 Text(label, style: AppText.caption),
