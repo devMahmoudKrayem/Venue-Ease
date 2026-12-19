@@ -9,6 +9,7 @@ import 'package:venue_ease/models/venue_failure.dart';
 import 'package:venue_ease/models/venue_model.dart';
 import 'package:venue_ease/views/customer_home_view.dart';
 import 'package:venue_ease/views/login_view.dart';
+import 'package:venue_ease/views/venue_details_view.dart';
 import 'package:venue_ease/views/widgets/venue_card.dart';
 import 'package:venue_ease/views/widgets/venues_loading_skeleton.dart';
 import 'package:venue_ease/views/widgets/venues_offline_view.dart';
@@ -302,7 +303,7 @@ void main() {
     expect(find.textContaining('guests'), findsNothing);
   });
 
-  testWidgets('tapping hero and list cards shows a details notice', (
+  testWidgets('tapping hero and list cards navigates to VenueDetailsView', (
     tester,
   ) async {
     await _pumpHome(
@@ -315,12 +316,19 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(VenueCard));
-    await tester.pump();
-    expect(find.text('Venue details coming soon'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(VenueDetailsView), findsOneWidget);
+    expect(find.text('Beta'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VenueDetailsView), findsNothing);
+    expect(find.byType(CustomerHomeView), findsOneWidget);
 
     await tester.tapAt(tester.getCenter(find.byType(VenueHeroCard)));
-    await tester.pump();
-    expect(find.text('Venue details coming soon'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(VenueDetailsView), findsOneWidget);
+    expect(find.text('Alpha'), findsOneWidget);
   });
 
   testWidgets('AC-3: shows exact empty message when no venues exist', (
